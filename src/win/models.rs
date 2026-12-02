@@ -1251,12 +1251,107 @@ mod tests {
         end();
     }
 
+    /// What the frozen screen lights up at points of a screenshot with the model of blocks of
+    /// `BLOCKS_MODEL`, as a test build runs it: the window under each point, the first of
+    /// `SCREENSHOT_BLOCKS_WINDOWS` ("left,top,right,bottom", one after another) that holds it or
+    /// else the whole screenshot as the desktop, goes to the model as the frozen screen crops it,
+    /// and the block lit, or the window, is printed in the screenshot's coordinates and drawn into
+    /// `SCREENSHOT_PREVIEW` as the frozen screen draws it. `SCREENSHOT_BLOCKS_WALK` ("x,y x,y")
+    /// walks the mouse along a line, a pixel at a time, and prints each change of what is lit.
+    /// It needs a graphics card and goes online for 20 MB, so it runs only when asked:
+    /// `BLOCKS_MODEL=<folder> SCREENSHOT_BLOCKS_FILE=<file.png> SCREENSHOT_BLOCKS_WINDOWS=".."
+    /// SCREENSHOT_BLOCKS_POINTS="x,y x,y" SCREENSHOT_PREVIEW=<folder> cargo test -p ainitshot
+    /// blocks_under_the_mouse -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn blocks_under_the_mouse_in_pictures() {
+        use super::super::gdi::Buffer;
+        use crate::draw;
+        use crate::geometry::{Point, Rect};
+        let numbers = |text: &str| -> Vec<i32> { text.split(',').map(|n| n.trim().parse().unwrap()).collect() };
+        let shot = Image::from_png(&fs::read(std::env::var_os("SCREENSHOT_BLOCKS_FILE").expect("a screenshot")).unwrap()).unwrap();
+        let windows: Vec<Rect> = std::env::var("SCREENSHOT_BLOCKS_WINDOWS")
+            .unwrap_or_default()
+            .split_whitespace()
+            .map(|rect| {
+                let n = numbers(rect);
+                Rect::new(n[0], n[1], n[2], n[3])
+            })
+            .collect();
+        let point = |text: &str| {
+            let n = numbers(text);
+            Point::new(n[0], n[1])
+        };
+        let points: Vec<Point> = std::env::var("SCREENSHOT_BLOCKS_POINTS").expect("points").split_whitespace().map(point).collect();
+        let folder = PathBuf::from(std::env::var("SCREENSHOT_PREVIEW").expect("SCREENSHOT_PREVIEW names a folder"));
+        let (beside, root) = the_model_beside_the_test();
+        prefer(true, true);
+        let whole = shot.bounds();
+        let mut trees = Vec::new();
+        let mut lit_at = |p: Point| -> (Rect, Rect, bool) {
+            let window = windows.iter().copied().find(|w| w.contains(p)).unwrap_or(whole);
+            if !trees.iter().any(|(w, _)| *w == window) {
+                let started = Instant::now();
+                let tree = blocks(&shot.crop(window), 1.0).expect("the model is beside the test").unwrap();
+                println!("window {window:?}: {} blocks in {:.2?}", tree.rects().len(), started.elapsed());
+                trees.push((window, tree));
+            }
+            let tree = &trees.iter().find(|(w, _)| *w == window).unwrap().1;
+            let block = tree.lit(Point::new(p.x - window.left, p.y - window.top), 1.0).map(|b| b.offset(window.left, window.top));
+            (block.unwrap_or(window), window, block.is_some())
+        };
+        for (n, &p) in points.iter().enumerate() {
+            let (lit, window, block) = lit_at(p);
+            let what = if block { "block" } else { "the window" };
+            println!("point {} ({}, {}): {what} {lit:?}, in the window {window:?}", n + 1, p.x, p.y);
+            let mut buffer = Buffer::new(shot.width, shot.height).unwrap();
+            let mut frame = buffer.frame();
+            draw::background(&mut frame, &shot, Some(lit), whole);
+            draw::window_frame(&mut frame, lit, 1.0);
+            for d in -8..=8 {
+                for (x, y) in [(p.x + d, p.y), (p.x, p.y + d)] {
+                    if whole.contains(Point::new(x, y)) {
+                        let i = ((y as u32 * frame.width + x as u32) * 4) as usize;
+                        frame.pixels[i..i + 4].copy_from_slice(&[0, 0, 255, 255]);
+                    }
+                }
+            }
+            let picture = Image { width: frame.width, height: frame.height, pixels: frame.pixels.to_vec() };
+            fs::write(folder.join(format!("blocks-point-{}.png", n + 1)), picture.to_png().unwrap()).unwrap();
+        }
+        if let Ok(walk) = std::env::var("SCREENSHOT_BLOCKS_WALK") {
+            let ends: Vec<Point> = walk.split_whitespace().map(point).collect();
+            let (from, to) = (ends[0], ends[1]);
+            let steps = (to.x - from.x).abs().max((to.y - from.y).abs()).max(1);
+            let mut last = None;
+            for s in 0..=steps {
+                let p = Point::new(from.x + (to.x - from.x) * s / steps, from.y + (to.y - from.y) * s / steps);
+                let (lit, _, block) = lit_at(p);
+                if last != Some(lit) {
+                    println!("walk from ({}, {}): {} {lit:?}", p.x, p.y, if block { "block" } else { "the window" });
+                    last = Some(lit);
+                }
+            }
+        }
+        let _ = fs::remove_dir_all(&beside);
+        let _ = fs::remove_dir_all(&root);
+        end();
+    }
+
     /// For the tests on the card: ONNX Runtime and the provider of WebGPU downloaded into a folder
     /// of their own, never into the program's, and the model of `BLOCKS_MODEL` beside the test, as
     /// beside a test build; the picture of `WINDOW`, the folder beside and that of the downloads.
     fn beside_the_test() -> (Image, PathBuf, PathBuf) {
-        let model = PathBuf::from(std::env::var_os("BLOCKS_MODEL").expect("BLOCKS_MODEL names a version's folder"));
         let window = Image::from_png(&fs::read(std::env::var_os("WINDOW").expect("WINDOW names a picture")).unwrap()).unwrap();
+        let (beside, root) = the_model_beside_the_test();
+        (window, beside, root)
+    }
+
+    /// ONNX Runtime and the provider of WebGPU downloaded into a folder of their own, never into the
+    /// program's, and the model of `BLOCKS_MODEL` beside the test, as beside a test build: the
+    /// folder beside and that of the downloads.
+    fn the_model_beside_the_test() -> (PathBuf, PathBuf) {
+        let model = PathBuf::from(std::env::var_os("BLOCKS_MODEL").expect("BLOCKS_MODEL names a version's folder"));
         let root = std::env::temp_dir().join("ainitshot-models-card");
         let _ = fs::remove_dir_all(&root);
         unsafe { std::env::set_var("LOCALAPPDATA", &root) };
@@ -1271,7 +1366,7 @@ mod tests {
         for name in ["model.json", "areas.onnx"] {
             fs::copy(model.join(name), beside.join(name)).unwrap();
         }
-        (window, beside, root)
+        (beside, root)
     }
 
     /// A model runs where the settings want it; it is loaded again when they change, even back to
