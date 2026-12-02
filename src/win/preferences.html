@@ -712,10 +712,12 @@ input[type="range"]:hover::-webkit-slider-thumb { background: radial-gradient(ci
           <div class="model-line" id="filter-place"><span class="segmented" id="filter-card" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-card="true" data-t="onGraphicsCard"></button><button role="radio" data-card="false" data-t="onProcessor"></button></span><span id="filter-card-state"></span></div>
         </div>
       </div>
-      <div class="row wide hidden" id="blocks-model" data-k="kBlocksModel">
+      <div class="row wide item" id="blocks-model" data-k="kBlocksModel">
         <div><div class="label find">ainitShot Blocks <span class="version" id="blocks-version"></span></div><div class="desc find" data-t="blocksModelDesc"></div></div>
+        <div class="control"><button class="switch" id="blocks-switch" role="switch" aria-label="ainitShot Blocks"><span class="state"></span><span class="track"></span></button></div>
         <div class="body model">
-          <div class="model-line"><span id="blocks-state"></span></div>
+          <div class="meter" id="blocks-meter"><div class="fill" id="blocks-fill"></div></div>
+          <div class="model-line"><span id="blocks-state"></span><button class="btn quiet" id="blocks-pause"></button></div>
           <div class="model-line" id="blocks-place"><span class="segmented" id="blocks-card" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-card="true" data-t="onGraphicsCard"></button><button role="radio" data-card="false" data-t="onProcessor"></button></span><span id="blocks-card-state"></span></div>
         </div>
       </div>
@@ -924,7 +926,6 @@ const TEXT = {
   modelDisk: "The model couldn't be saved: is there room on the disk? Trying again in two minutes",
   blocksModelDesc: "Finds the blocks of a window: panels, lists, cards. On the frozen screen the block under the mouse lights up, and with Ctrl the whole window.",
   modelBeside: "In the folder next to the program · {size} MB",
-  modelNoRuntime: "Doesn't work without ONNX Runtime, which is downloaded with OpenAI Privacy Filter",
   modelRunsOn: "Where the model runs",
   onGraphicsCard: "On the graphics card",
   onProcessor: "On the processor",
@@ -1127,6 +1128,7 @@ function toSettings(draft) {
     autoupdate: draft.autoupdate,
     privacy_filter: draft.privacy_filter,
     privacy_filter_on_graphics_card: draft.privacy_filter_on_graphics_card,
+    blocks_model: draft.blocks_model,
     blocks_on_graphics_card: draft.blocks_on_graphics_card,
     listening_sound: draft.listening_sound,
     record_with_graphics_card: draft.record_with_graphics_card,
@@ -1560,6 +1562,11 @@ $("#privacy-filter").addEventListener("click", () => {
   renderSwitch("privacy-filter", state.draft.privacy_filter);
   changed();
 });
+$("#blocks-switch").addEventListener("click", () => {
+  state.draft.blocks_model = !state.draft.blocks_model;
+  renderSwitch("blocks-switch", state.draft.blocks_model);
+  changed();
+});
 $("#listening-sound").addEventListener("click", () => {
   state.draft.listening_sound = !state.draft.listening_sound;
   renderSwitch("listening-sound", state.draft.listening_sound);
@@ -1584,7 +1591,12 @@ for (const button of $$("#frames [data-frames]")) {
     changed();
   });
 }
-$("#filter-pause").addEventListener("click", () => send({ type: "pauseModels", paused: !!state.models && state.models.state !== "paused" }));
+for (const name of ["filter", "blocks"]) {
+  $(`#${name}-pause`).addEventListener("click", () => {
+    const model = state.models && state.models[name];
+    send({ type: "pauseModels", model: name, paused: !!model && model.state !== "paused" });
+  });
+}
 
 /** Where each model runs: on the graphics card, the default, or on the processor. A model wanted on
  * the card that the card couldn't run says so: the processor runs it. */
@@ -1608,12 +1620,18 @@ for (const [name, key] of cards) {
   }
 }
 
-/** The models and their versions. How the download of OpenAI Privacy Filter goes: a line filled
- * as far as it has come while it is downloaded, what is going on, and the button that pauses it
- * or goes on. The model of blocks shows only where it is: out of sight, the search leaves it out. */
+/** The models and their versions, and how the download of each goes: a line filled as far as it
+ * has come while it is downloaded, what is going on, and the button that pauses it or goes on. A
+ * model of blocks next to the program, as in a test build, says so once what runs it is there. */
 function renderModels() {
   const models = state.models;
   if (!models) return;
+  for (const name of ["filter", "blocks"]) renderModel(name, models[name]);
+  renderCards();
+}
+
+function renderModel(name, model) {
+  if (!model) return;
   const number = (value, digits = 0) => {
     try {
       return new Intl.NumberFormat(state.language, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
@@ -1622,33 +1640,25 @@ function renderModels() {
     }
   };
   const mb = bytes => number(Math.round(bytes / 1e6));
-  const share = models.total ? models.done / models.total : 0;
-  const sizes = { size: mb(models.total), done: mb(models.done), total: mb(models.total) };
+  const share = model.total ? model.done / model.total : 0;
+  const sizes = { size: mb(model.total), done: mb(model.done), total: mb(model.total) };
   const problems = { offline: "modelOffline", server: "modelServer", damaged: "modelDamaged", disk: "modelDisk" };
   const says = {
     off: () => t("modelOff", sizes),
-    waiting: () => t(problems[models.problem] || "modelWaiting", sizes),
-    downloading: () => t("modelDownloading", { ...sizes, percent: number(Math.min(99, Math.floor(share * 100))), speed: number(models.speed / 1e6, 1) }),
+    waiting: () => t(problems[model.problem] || "modelWaiting", sizes),
+    downloading: () => t("modelDownloading", { ...sizes, percent: number(Math.min(99, Math.floor(share * 100))), speed: number(model.speed / 1e6, 1) }),
     paused: () => t("modelPaused", sizes),
-    ready: () => t("modelReady", sizes),
-  }[models.state];
-  $("#filter-state").textContent = says ? says() : "";
-  const coming = ["waiting", "downloading", "paused"].includes(models.state);
-  $("#filter-meter").classList.toggle("hidden", !coming);
-  $("#filter-fill").style.width = `${(share * 100).toFixed(1)}%`;
-  const pause = $("#filter-pause");
+    ready: () => model.beside ? t("modelBeside", { size: number(model.beside / 1e6, 1) }) : t("modelReady", sizes),
+  }[model.state];
+  $(`#${name}-state`).textContent = says ? says() : "";
+  const coming = ["waiting", "downloading", "paused"].includes(model.state);
+  $(`#${name}-meter`).classList.toggle("hidden", !coming);
+  $(`#${name}-fill`).style.width = `${(share * 100).toFixed(1)}%`;
+  const pause = $(`#${name}-pause`);
   pause.classList.toggle("hidden", !coming);
-  pause.textContent = t(models.state === "paused" ? "resume" : "pause");
-  $("#filter-version").textContent = models.version || "";
-  $("#filter-place").classList.toggle("hidden", models.state === "off");
-  renderCards();
-  const blocks = models.blocks;
-  const row = $("#blocks-model");
-  row.classList.toggle("hidden", !blocks);
-  row.classList.toggle("item", !!blocks);
-  if (!blocks) return;
-  $("#blocks-version").textContent = blocks.version || "";
-  $("#blocks-state").textContent = blocks.runs ? t("modelBeside", { size: number(blocks.size / 1e6, 1) }) : t("modelNoRuntime");
+  pause.textContent = t(model.state === "paused" ? "resume" : "pause");
+  $(`#${name}-version`).textContent = model.version || "";
+  $(`#${name}-place`).classList.toggle("hidden", model.state === "off");
 }
 
 // About: the program and its version, its updates, a way to support it, and its site, its source
@@ -2492,6 +2502,7 @@ function renderAll() {
   renderSwitch("autoupdate", state.draft.autoupdate);
   renderUpdates();
   renderSwitch("privacy-filter", state.draft.privacy_filter);
+  renderSwitch("blocks-switch", state.draft.blocks_model);
   renderSwitch("listening-sound", state.draft.listening_sound);
   renderSwitch("graphics-card", state.draft.record_with_graphics_card);
   renderFrames();

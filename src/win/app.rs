@@ -128,8 +128,8 @@ pub fn save_settings(new: Settings) -> Result<(), String> {
     {
         notify(tr("Starting with Windows hasn't changed"), &problem);
     }
-    if new.privacy_filter != old.privacy_filter {
-        models::want(new.privacy_filter);
+    if (new.privacy_filter, new.blocks_model) != (old.privacy_filter, old.blocks_model) {
+        models::want(new.privacy_filter, new.blocks_model);
     }
     let cards = |settings: &Settings| (settings.privacy_filter_on_graphics_card, settings.blocks_on_graphics_card);
     if cards(&new) != cards(&old) {
@@ -361,7 +361,7 @@ pub fn run() -> io::Result<()> {
             notify(settings_mistake(), &format!("{problem} {meanwhile}"));
         }
         let settings = settings();
-        models::start(window, settings.privacy_filter);
+        models::start(window, settings.privacy_filter, settings.blocks_model);
         models::prefer(settings.privacy_filter_on_graphics_card, settings.blocks_on_graphics_card);
         match register(window, &settings.hotkey) {
             Ok(hotkey) => change_state(|state| state.hotkey = Some(hotkey)),
@@ -524,8 +524,8 @@ fn apply(new: Settings) {
     {
         notify(tr("Starting with Windows hasn't changed"), &problem);
     }
-    if new.privacy_filter != old.privacy_filter {
-        models::want(new.privacy_filter);
+    if (new.privacy_filter, new.blocks_model) != (old.privacy_filter, old.blocks_model) {
+        models::want(new.privacy_filter, new.blocks_model);
     }
     let cards = |settings: &Settings| (settings.privacy_filter_on_graphics_card, settings.blocks_on_graphics_card);
     if cards(&new) != cards(&old) {
@@ -576,7 +576,7 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
         WM_TIMER if wparam == update::TIMER => update::tick(),
         update::MESSAGE => update::heard(lparam),
         record::MESSAGE => record::heard(lparam),
-        models::MESSAGE => models::heard(wparam != 0),
+        models::MESSAGE => models::heard(wparam),
         FIRST_RUN => {
             if !languages::is_open() && !keys::is_open() {
                 languages::open(true);
@@ -587,6 +587,11 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM
             WM_RBUTTONUP => match tray::menu(window, &settings().hotkey, update::menu_item().as_deref()) {
                 Some(tray::Command::Capture) => shot(),
                 Some(tray::Command::Folder) => open_folder(&shell::save_folder(&settings().save)),
+                Some(tray::Command::History) => {
+                    if let Err(problem) = browser::history() {
+                        notify(tr("The history didn't open"), &problem);
+                    }
+                }
                 Some(tray::Command::Settings) => preferences::open(),
                 Some(tray::Command::Guide) => guide::open(),
                 Some(tray::Command::Update) => update::menu_chosen(),

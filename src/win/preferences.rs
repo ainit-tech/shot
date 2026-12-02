@@ -322,7 +322,7 @@ fn heard(message: &str) {
         }
         "checkUpdates" => update::check_now(),
         "installUpdate" => update::install_now(),
-        "pauseModels" => models::pause(message["paused"].as_bool().unwrap_or(false)),
+        "pauseModels" => models::pause(message["model"] == "blocks", message["paused"].as_bool().unwrap_or(false)),
         "licenses" => post(&licenses()),
         "openSite" => app::open_site(site::OVERVIEW),
         "openSource" => {
@@ -769,40 +769,47 @@ mod tests {
             // The card of support and the links ask the program to open the site and the source.
             evaluate("told.length = 0; ['#support', '#about-site', '#about-source'].forEach(s => document.querySelector(s).click())");
             seen.push(told("m.type"));
-            // The model of masking: its switch is saved as the other settings are; its download
-            // shows how far it has come, and its button pauses it.
+            // The models: each switch is saved as the other settings are; each download shows how
+            // far it has come, and its button pauses it.
             evaluate("document.querySelector('nav [data-section=models]').click()");
             evaluate("told.length = 0; document.querySelector('#privacy-filter').click()");
             seen.push(told("m.type + ':' + m.settings.privacy_filter"));
-            evaluate("heard({ type: 'models', models: { state: 'downloading', problem: null, done: 380000000, total: 951000000, speed: 12300000 } })");
+            evaluate("told.length = 0; document.querySelector('#blocks-switch').click()");
+            seen.push(told("m.type + ':' + m.settings.blocks_model"));
+            let models = |filter: &str, blocks: &str, ran: &str| {
+                format!("heard({{ type: 'models', models: {{ filter: {filter}, blocks: {blocks}, ran: {ran} }} }})")
+            };
+            let filter = |state: &str, done: u64| {
+                format!("{{ state: '{state}', problem: null, done: {done}, total: 951000000, speed: 12300000, version: '7ffa9a0' }}")
+            };
+            let blocks = |state: &str, done: u64, more: &str| {
+                format!("{{ state: '{state}', problem: null, done: {done}, total: 99000000, speed: 0, version: '0.10-alpha'{more} }}")
+            };
+            evaluate(&models(&filter("downloading", 380000000), &blocks("waiting", 20000000, ""), "{}"));
             look("models");
             seen.push(evaluate("document.querySelector('#filter-state').textContent + ' | ' + document.querySelector('#filter-fill').style.width"));
-            evaluate("told.length = 0; document.querySelector('#filter-pause').click()");
-            seen.push(told("m.type + ':' + m.paused"));
-            // The model of blocks: nowhere, not even in the search, without it; with it, its version,
-            // and what it needs while it can't run.
-            let blocks = |state: &str| format!("heard({{ type: 'models', models: {{ state: 'ready', problem: null, done: 951000000, total: 951000000, speed: 0, version: '7ffa9a0', blocks: {state} }} }})");
+            seen.push(evaluate("document.querySelector('#blocks-state').textContent + ' | ' + document.querySelector('#blocks-version').textContent"));
+            evaluate("told.length = 0; document.querySelector('#filter-pause').click(); document.querySelector('#blocks-pause').click()");
+            seen.push(told("m.type + ':' + m.model + ':' + m.paused"));
+            // The model of blocks is always there, as the other one is, and so in the search; next
+            // to the program, as in a test build, it says so and shows its own version.
             let search = |word: &str| format!("{{ const s = document.querySelector('#search'); s.value = '{word}'; s.dispatchEvent(new Event('input')); }}");
             let shown = "document.querySelector('#blocks-model').checkVisibility() + ' ' + document.querySelector('nav [data-section=models] .count').textContent";
-            evaluate(&blocks("null"));
-            evaluate(&search("карточка"));
-            seen.push(evaluate(shown));
-            evaluate(&blocks("{ version: '0.2', size: 2353851, runs: true }"));
+            evaluate(&models(&filter("ready", 951000000), &blocks("ready", 99000000, ""), "{}"));
             evaluate(&search("карточка"));
             seen.push(evaluate(shown));
             evaluate(&search(""));
+            seen.push(evaluate("document.querySelector('#blocks-state').textContent"));
+            evaluate(&models(&filter("ready", 951000000), "{ state: 'ready', problem: null, done: 20000000, total: 20000000, speed: 0, version: '0.2', beside: 2353851 }", "{}"));
             look("models-blocks");
             seen.push(evaluate("document.querySelector('#filter-version').textContent + ' | ' + document.querySelector('#blocks-version').textContent + ' | ' + document.querySelector('#blocks-state').textContent"));
-            evaluate(&blocks("{ version: '0.2', size: 2353851, runs: false }"));
-            seen.push(evaluate("document.querySelector('#blocks-state').textContent"));
             // Where each model runs: on the graphics card by default; a click gives a model to the
             // processor, and a model the card couldn't run says so while the card is chosen.
             seen.push(evaluate("document.querySelector('#filter-card [aria-checked=true]').textContent + ' | ' + document.querySelector('#blocks-card [aria-checked=true]').textContent"));
             evaluate("told.length = 0; document.querySelector('#filter-card [data-card=false]').click(); document.querySelector('#blocks-card [data-card=false]').click()");
             seen.push(told("m.settings.privacy_filter_on_graphics_card + '/' + m.settings.blocks_on_graphics_card"));
             evaluate("document.querySelector('#filter-card [data-card=true]').click()");
-            let ran = "{ type: 'models', models: { state: 'ready', problem: null, done: 951000000, total: 951000000, speed: 0, version: '7ffa9a0', blocks: { version: '0.9', size: 78662666, runs: true }, ran: { filter: 'card_failed', blocks: 'card_failed' } } }";
-            evaluate(&format!("heard({ran})"));
+            evaluate(&models(&filter("ready", 951000000), &blocks("ready", 99000000, ""), "{ filter: 'card_failed', blocks: 'card_failed' }"));
             seen.push(evaluate("document.querySelector('#filter-card-state').textContent + ' | ' + document.querySelector('#blocks-card-state').textContent"));
             look("models-cards");
             evaluate("document.querySelector('nav [data-section=about]').click()");
@@ -892,12 +899,13 @@ mod tests {
                 "\"Доступна версия 0.2.0 | Обновить до 0.2.0\"",
                 r#""[\"support\",\"openSite\",\"openSource\"]""#,
                 r#""[\"save:false\"]""#,
+                r#""[\"save:false\"]""#,
                 "\"39% · 380 из 951 МБ · 12,3 МБ/с | 40%\"",
-                r#""[\"pauseModels:true\"]""#,
-                "\"false \"",
+                "\"Скоро начнёт скачиваться · 99 МБ | 0.10-alpha\"",
+                r#""[\"pauseModels:filter:true\",\"pauseModels:blocks:true\"]""#,
                 "\"true 1\"",
+                "\"Скачана · 99 МБ\"",
                 "\"7ffa9a0 | 0.2 | В папке рядом с программой · 2,4 МБ\"",
-                "\"Не работает без ONNX Runtime, он скачивается вместе с OpenAI Privacy Filter\"",
                 "\"На видеокарте | На видеокарте\"",
                 r#""[\"false/true\",\"false/false\"]""#,
                 "\"Видеокарта не смогла её запустить: работает процессор | \"",

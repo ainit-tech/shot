@@ -1,13 +1,17 @@
-//! The models the program downloads for what rules can't do: now OpenAI Privacy Filter, with which
-//! masking finds names, addresses and other private data, ONNX Runtime, which runs it, and the
-//! provider of WebGPU, with which ONNX Runtime runs a model on the graphics card. They live in
-//! `%LOCALAPPDATA%\ainitShot\models`. Our own model of the blocks of a window lies next to the
-//! program in a test build, in the folder `blocks`.
+//! The models the program downloads for what rules can't do: OpenAI Privacy Filter, with which
+//! masking finds names, addresses and other private data, and our own model of the blocks of a
+//! window, ainitShot Blocks, with which the frozen screen lights up the block under the mouse; ONNX
+//! Runtime, which runs them both, and the provider of WebGPU, with which ONNX Runtime runs a model
+//! on the graphics card. They live in `%LOCALAPPDATA%\ainitShot\models`. A test build may have a
+//! model of blocks of its own next to it, in the folder `blocks`: that one is used instead, and the
+//! program's own isn't downloaded.
 //!
-//! A thread of its own downloads them in the background as the settings want them: a file after a
-//! file, each checked against its SHA-256 before it takes its place, so a file in place is a
-//! whole one. A download cut short goes on from where it stopped; without a connection it waits a
-//! little and tries again. Until a model is downloaded, what needs it does without it. A model is
+//! A thread of its own downloads them in the background as the settings want them: what runs the
+//! models first, then the model of blocks, the smaller one, then OpenAI Privacy Filter; a file after
+//! a file, each checked against its SHA-256 before it takes its place, so a file in place is a whole
+//! one. Each model is ready as soon as its own files are, and its download can be paused apart. A
+//! download cut short goes on from where it stopped; without a connection it waits a little and
+//! tries again. Until a model is downloaded, what needs it does without it. A model is
 //! loaded when it is first needed and let go some time after it was last used: loading takes
 //! seconds, and a loaded model holds much memory. Each model runs on the graphics card or on the
 //! processor, as the settings say; one the card can't run runs on the processor. The model of
@@ -77,16 +81,15 @@ impl Download {
     }
 }
 
-/// What the models need, in the order it is downloaded: ONNX Runtime 1.31.0 and the provider of
-/// WebGPU 0.5.0 with its compiler of shaders, out of Microsoft's packages on NuGet, then OpenAI
-/// Privacy Filter's description and tokens and its weights, quantized to 4 bits, from OpenAI's
-/// repository at a fixed commit. ONNX Runtime came from Microsoft's releases on GitHub until they
-/// were gone: the file is the same. The provider is 0.5.0, built for ONNX Runtime 1.31: 0.6.0 turns
-/// on a preview of DirectX where Windows' Developer Mode is on, and there it took the program down
-/// without the preview's files and failed to compile its shaders with them.
-const FILTER: [Download; 6] = [
+/// What runs the models, in the order it is downloaded: ONNX Runtime 1.31.0 and the provider of
+/// WebGPU 0.5.0 with its compiler of shaders, out of Microsoft's packages on NuGet. ONNX Runtime
+/// came from Microsoft's releases on GitHub until they were gone: the file is the same. The
+/// provider is 0.5.0, built for ONNX Runtime 1.31: 0.6.0 turns on a preview of DirectX where
+/// Windows' Developer Mode is on, and there it took the program down without the preview's files
+/// and failed to compile its shaders with them.
+const SHARED: [Download; 3] = [
     Download {
-        folder: "onnxruntime-1.31.0",
+        folder: RUNTIME_FOLDER,
         name: "onnxruntime.dll",
         url: "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.31.0/microsoft.ml.onnxruntime.1.31.0.nupkg",
         size: 17_253_176,
@@ -109,8 +112,13 @@ const FILTER: [Download; 6] = [
         sha256: "40fff09e9f79f8b3c8f634b010ef1c22c79aef6bf0e02e702e7efba2532659b1",
         zipped: Some((46_528, 8_135_851)),
     },
+];
+
+/// OpenAI Privacy Filter's description and tokens and its weights, quantized to 4 bits, from
+/// OpenAI's repository at a fixed commit.
+const FILTER: [Download; 3] = [
     Download {
-        folder: "privacy-filter",
+        folder: FILTER_FOLDER,
         name: "model_q4.onnx",
         url: "https://huggingface.co/openai/privacy-filter/resolve/7ffa9a043d54d1be65afb281eddf0ffbe629385b/onnx/model_q4.onnx",
         size: 160_219,
@@ -118,7 +126,7 @@ const FILTER: [Download; 6] = [
         zipped: None,
     },
     Download {
-        folder: "privacy-filter",
+        folder: FILTER_FOLDER,
         name: "tokenizer.json",
         url: "https://huggingface.co/openai/privacy-filter/resolve/7ffa9a043d54d1be65afb281eddf0ffbe629385b/tokenizer.json",
         size: 27_868_174,
@@ -126,7 +134,7 @@ const FILTER: [Download; 6] = [
         zipped: None,
     },
     Download {
-        folder: "privacy-filter",
+        folder: FILTER_FOLDER,
         name: "model_q4.onnx_data",
         url: "https://huggingface.co/openai/privacy-filter/resolve/7ffa9a043d54d1be65afb281eddf0ffbe629385b/onnx/model_q4.onnx_data",
         size: 917_120_144,
@@ -135,18 +143,44 @@ const FILTER: [Download; 6] = [
     },
 ];
 
+/// Our model of the blocks of a window, from the program's own site, where a version once put
+/// out never changes: its description and its network.
+const BLOCKS: [Download; 2] = [
+    Download {
+        folder: BLOCKS_FOLDER,
+        name: "model.json",
+        url: "https://shot.ainit.tech/download/models/blocks/0.10-alpha/model.json",
+        size: 483,
+        sha256: "6899a16520a6ffa03bbd6cc151e467d03bb3684b69ddca88b97b1e9ec8f22733",
+        zipped: None,
+    },
+    Download {
+        folder: BLOCKS_FOLDER,
+        name: "areas.onnx",
+        url: "https://shot.ainit.tech/download/models/blocks/0.10-alpha/areas.onnx",
+        size: 78_662_190,
+        sha256: "789d74043f544bfa97bdd472d006fa9f085651e388449a50b1c522eb0aba9b98",
+        zipped: None,
+    },
+];
+
 /// The places in the list of ONNX Runtime and of the provider of WebGPU and its compiler.
 const RUNTIME: usize = 0;
 const PROVIDER: usize = 1;
 const COMPILER: usize = 2;
-/// The folder of OpenAI Privacy Filter's own files, and that of the provider of WebGPU.
-const FILTER_FOLDER: &str = "privacy-filter";
+/// The folders of ONNX Runtime, of the provider of WebGPU and of each model's own files.
+const RUNTIME_FOLDER: &str = "onnxruntime-1.31.0";
 const PROVIDER_FOLDER: &str = "webgpu-0.5.0";
-/// Folders of files the program downloaded once and no longer uses: removed as it starts.
+const FILTER_FOLDER: &str = "privacy-filter";
+const BLOCKS_FOLDER: &str = "blocks-0.10-alpha";
+/// Folders of files the program downloaded once and no longer uses: removed as it starts, and so
+/// is the folder of any other version of the model of blocks.
 const GONE: [&str; 1] = ["webgpu-0.6.0"];
 
 /// The version of OpenAI Privacy Filter, as the settings show it: the commit its files come from.
 const FILTER_VERSION: &str = "7ffa9a0";
+/// The version of the model of blocks the program downloads, as its `model.json` says it.
+const BLOCKS_VERSION: &str = "0.10-alpha";
 
 /// Where the model stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,10 +216,11 @@ pub struct Status {
     pub speed: f64,
 }
 
-/// What the settings and the user want of the downloads.
+/// What the settings and the user want of the downloads: whether each model is wanted and whether
+/// its download is paused, in the places of [`Which::place`].
 struct Wish {
-    wanted: bool,
-    paused: bool,
+    wanted: [bool; 2],
+    paused: [bool; 2],
     /// Something changed: the thread has to look again.
     changed: bool,
 }
@@ -202,8 +237,9 @@ struct Cards {
     blocks_ran: Option<Device>,
 }
 
-static STATUS: Mutex<Status> = Mutex::new(Status { state: State::Off, done: 0, total: 0, speed: 0.0 });
-static WISH: Mutex<Wish> = Mutex::new(Wish { wanted: false, paused: false, changed: false });
+/// Each model's status, in the places of [`Which::place`].
+static STATUS: Mutex<[Status; 2]> = Mutex::new([Status { state: State::Off, done: 0, total: 0, speed: 0.0 }; 2]);
+static WISH: Mutex<Wish> = Mutex::new(Wish { wanted: [false; 2], paused: [false; 2], changed: false });
 static CARDS: Mutex<Cards> =
     Mutex::new(Cards { filter: true, blocks: true, filter_turn: 0, blocks_turn: 0, filter_ran: None, blocks_ran: None });
 static WAKE: Condvar = Condvar::new();
@@ -217,12 +253,11 @@ pub fn folder() -> PathBuf {
     local.join("ainitShot").join("models")
 }
 
-/// Starts the downloads for the program's window, as the settings want OpenAI Privacy Filter.
-pub fn start(window: HWND, wanted: bool) {
+/// Starts the downloads for the program's window, as the settings want OpenAI Privacy Filter and
+/// the model of blocks.
+pub fn start(window: HWND, filter: bool, blocks: bool) {
     WINDOW.store(window, Ordering::Release);
-    lock(&WISH).wanted = wanted;
-    let total = FILTER.iter().map(Download::transfer).sum();
-    lock(&STATUS).total = total;
+    lock(&WISH).wanted = wanted(filter, blocks);
     thread::spawn(run);
     // As the downloads, a while after the start, so as not to slow it.
     thread::spawn(|| {
@@ -231,14 +266,24 @@ pub fn start(window: HWND, wanted: bool) {
     });
 }
 
-/// Wants OpenAI Privacy Filter or not, as the settings say: it is downloaded, or stopped and removed.
-pub fn want(wanted: bool) {
-    change(|wish| wish.wanted = wanted);
+/// Wants OpenAI Privacy Filter and the model of blocks or not, as the settings say: each is
+/// downloaded, or stopped and removed.
+pub fn want(filter: bool, blocks: bool) {
+    change(|wish| wish.wanted = wanted(filter, blocks));
 }
 
-/// Pauses the download, or goes on with it.
-pub fn pause(paused: bool) {
-    change(|wish| wish.paused = paused);
+/// The wish for each model, in the places of [`Which::place`].
+fn wanted(filter: bool, blocks: bool) -> [bool; 2] {
+    let mut wanted = [false; 2];
+    wanted[Which::Filter.place()] = filter;
+    wanted[Which::Blocks.place()] = blocks;
+    wanted
+}
+
+/// Pauses the download of OpenAI Privacy Filter or of the model of blocks, or goes on with it.
+pub fn pause(blocks: bool, paused: bool) {
+    let which = if blocks { Which::Blocks } else { Which::Filter };
+    change(|wish| wish.paused[which.place()] = paused);
 }
 
 /// Runs each model on the graphics card or on the processor, as the settings say: a model loaded
@@ -265,7 +310,7 @@ pub fn prefer(filter: bool, blocks: bool) {
 /// The provider of WebGPU, if a model is wanted on the graphics card and the provider is
 /// downloaded.
 fn card(wanted: bool) -> Option<PathBuf> {
-    (wanted && FILTER[PROVIDER].done() && FILTER[COMPILER].done()).then(|| FILTER[PROVIDER].path())
+    (wanted && SHARED[PROVIDER].done() && SHARED[COMPILER].done()).then(|| SHARED[PROVIDER].path())
 }
 
 /// Whether a model loaded at a turn of the settings, and running where it does, is to be loaded
@@ -283,8 +328,13 @@ fn change(how: impl FnOnce(&mut Wish)) {
     WAKE.notify_all();
 }
 
+/// The status of OpenAI Privacy Filter.
 pub fn status() -> Status {
-    *lock(&STATUS)
+    status_of(Which::Filter)
+}
+
+fn status_of(which: Which) -> Status {
+    lock(&STATUS)[which.place()]
 }
 
 /// How far OpenAI Privacy Filter has come while it is wanted and not downloaded, from 0 to 1.
@@ -295,19 +345,53 @@ pub fn coming() -> Option<f32> {
 }
 
 /// The program's window hears how the downloads go: the settings window and the frozen screen
-/// show it, and once the model is downloaded, the user is told, once.
-pub fn heard(downloaded: bool) {
+/// show it, and once a model is downloaded, the user is told, once. `came` has the bit of each
+/// model that has just come, at its [`Which::place`].
+pub fn heard(came: usize) {
     preferences::models(&describe());
     overlay::models_changed();
-    if downloaded {
+    if came & (1 << Which::Filter.place()) != 0 {
         let text = tr("OpenAI Privacy Filter is downloaded: masking finds names and addresses too.");
         app::announce(tr("Smart masking is ready"), text);
     }
+    if came & (1 << Which::Blocks.place()) != 0 {
+        let text = tr("ainitShot Blocks is downloaded: on the frozen screen the block under the mouse lights up, and a click takes it.");
+        app::announce(tr("Selection by blocks is ready"), text);
+    }
 }
 
-/// The status for the settings window.
+/// The status for the settings window: how each model's download goes, its version, and where
+/// each model ran when it was last loaded. A model of blocks next to the program shows its own
+/// version and the bytes of its folder.
 pub fn describe() -> Value {
-    let status = status();
+    let mut filter = described_status(Which::Filter);
+    filter["version"] = json!(FILTER_VERSION);
+    let mut blocks = described_status(Which::Blocks);
+    match beside() {
+        Some(folder) => {
+            let model = described(&folder);
+            blocks["version"] = model["version"].clone();
+            blocks["beside"] = model["size"].clone();
+        }
+        None => blocks["version"] = json!(BLOCKS_VERSION),
+    }
+    let ran = |device: Option<Device>| match device {
+        Some(Device::Card) => json!("card"),
+        Some(Device::Processor) => json!("processor"),
+        Some(Device::CardFailed) => json!("card_failed"),
+        None => Value::Null,
+    };
+    let cards = lock(&CARDS);
+    json!({
+        "filter": filter,
+        "blocks": blocks,
+        "ran": { "filter": ran(cards.filter_ran), "blocks": ran(cards.blocks_ran) },
+    })
+}
+
+/// How a model's download goes, for the settings window.
+fn described_status(which: Which) -> Value {
+    let status = status_of(which);
     let (state, problem) = match status.state {
         State::Off => ("off", None),
         State::Waiting(problem) => ("waiting", problem),
@@ -321,46 +405,25 @@ pub fn describe() -> Value {
         Problem::Damaged => "damaged",
         Problem::Disk => "disk",
     });
-    let ran = |device: Option<Device>| match device {
-        Some(Device::Card) => json!("card"),
-        Some(Device::Processor) => json!("processor"),
-        Some(Device::CardFailed) => json!("card_failed"),
-        None => Value::Null,
-    };
-    let cards = lock(&CARDS);
-    json!({
-        "state": state,
-        "problem": problem,
-        "done": status.done,
-        "total": status.total,
-        "speed": status.speed,
-        "version": FILTER_VERSION,
-        "blocks": describe_blocks(),
-        "ran": { "filter": ran(cards.filter_ran), "blocks": ran(cards.blocks_ran) },
-    })
-}
-
-/// What the settings window shows of the model of the blocks of a window, whether it can run, which
-/// takes the ONNX Runtime that comes with OpenAI Privacy Filter: nothing without the model.
-fn describe_blocks() -> Value {
-    blocks_folder().map_or(Value::Null, |folder| described(&folder, FILTER[RUNTIME].done()))
+    json!({ "state": state, "problem": problem, "done": status.done, "total": status.total, "speed": status.speed })
 }
 
 /// A model in its folder: the version in its `model.json` and the bytes of the folder.
-fn described(folder: &Path, runs: bool) -> Value {
+fn described(folder: &Path) -> Value {
     let model: Value = fs::read(folder.join("model.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
     let files = fs::read_dir(folder).into_iter().flatten().flatten();
     let size: u64 = files.filter_map(|file| file.metadata().ok()).map(|meta| meta.len()).sum();
-    json!({ "version": model["version"], "size": size, "runs": runs })
+    json!({ "version": model["version"], "size": size })
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn set_state(state: State) {
+fn set_state(which: Which, state: State) {
     let changed = {
-        let mut status = lock(&STATUS);
+        let mut statuses = lock(&STATUS);
+        let status = &mut statuses[which.place()];
         let changed = status.state != state;
         status.state = state;
         if state != State::Downloading {
@@ -386,6 +449,7 @@ fn run() {
     for gone in GONE {
         let _ = fs::remove_dir_all(folder().join(gone));
     }
+    remove_other_blocks();
     let mut first = true;
     loop {
         let (wanted, paused) = {
@@ -394,54 +458,79 @@ fn run() {
             INTERRUPT.store(false, Ordering::Release);
             (wish.wanted, wish.paused)
         };
+        remove(wanted);
         count();
-        if !wanted {
-            remove();
-            set_state(State::Off);
-            wait(None);
-            continue;
+        // The models to download now, in the order they come.
+        let mut coming = Vec::new();
+        for which in [Which::Blocks, Which::Filter] {
+            let place = which.place();
+            if !wanted[place] {
+                set_state(which, State::Off);
+            } else if which.needs().all(Download::done) {
+                set_state(which, State::Ready);
+            } else if paused[place] {
+                set_state(which, State::Paused);
+            } else {
+                coming.push(which);
+            }
         }
-        if FILTER.iter().all(Download::done) {
-            set_state(State::Ready);
-            wait(None);
-            continue;
-        }
-        if paused {
-            set_state(State::Paused);
+        if coming.is_empty() {
             wait(None);
             continue;
         }
         if first {
             first = false;
-            set_state(State::Waiting(None));
+            for &which in &coming {
+                set_state(which, State::Waiting(None));
+            }
             if wait(Some(FIRST)) {
                 continue;
             }
         }
-        set_state(State::Downloading);
-        // Files added to what was downloaded before, as the provider of WebGPU was, come quietly.
-        let filter_there = FILTER.iter().filter(|file| file.folder == FILTER_FOLDER).all(Download::done);
-        match FILTER.iter().try_for_each(fetch) {
-            Ok(()) => {
-                count();
-                set_state(State::Ready);
-                eprintln!("OpenAI Privacy Filter and what runs it are downloaded");
-                // The window tells the user, once, when the model itself has come.
-                let window = WINDOW.load(Ordering::Acquire);
-                if !window.is_null() {
-                    unsafe { PostMessageW(window, MESSAGE, usize::from(!filter_there), 0) };
+        if let Err(Stop::Problem(problem)) = download(&coming) {
+            eprintln!("The download of the models stopped: {problem:?}");
+            for &which in &coming {
+                if !which.needs().all(Download::done) {
+                    set_state(which, State::Waiting(Some(problem)));
                 }
-                // The provider of WebGPU may have come only now.
-                thread::spawn(make_ready);
             }
-            Err(Stop::Asked) => {}
-            Err(Stop::Problem(problem)) => {
-                eprintln!("The download of OpenAI Privacy Filter stopped: {problem:?}");
-                set_state(State::Waiting(Some(problem)));
-                wait(Some(AGAIN));
-            }
+            wait(Some(AGAIN));
         }
     }
+}
+
+/// Downloads what the models coming need: what runs them first, then each model's own files. Each
+/// model is ready, and the user is told, as soon as its own files have come; the models after it
+/// wait their turn meanwhile.
+fn download(coming: &[Which]) -> Result<(), Stop> {
+    for &which in coming {
+        set_state(which, State::Downloading);
+    }
+    for file in &SHARED {
+        fetch(file, coming)?;
+    }
+    for (n, &which) in coming.iter().enumerate() {
+        for &later in &coming[n + 1..] {
+            set_state(later, State::Waiting(None));
+        }
+        set_state(which, State::Downloading);
+        // A model whose own files were there, as when only the provider of WebGPU was added to
+        // them, comes quietly.
+        let new = !which.own().iter().all(Download::done);
+        for file in which.own() {
+            fetch(file, &[which])?;
+        }
+        count();
+        set_state(which, State::Ready);
+        eprintln!("{} and what runs it are downloaded", which.name());
+        let window = WINDOW.load(Ordering::Acquire);
+        if new && !window.is_null() {
+            unsafe { PostMessageW(window, MESSAGE, 1 << which.place(), 0) };
+        }
+        // The provider of WebGPU may have come only now, and so may the model of blocks.
+        thread::spawn(make_ready);
+    }
+    Ok(())
 }
 
 /// Waits until the wish changes or, if given, the time passes; whether the wish changed.
@@ -454,29 +543,61 @@ fn wait(time: Option<Duration>) -> bool {
     wish.changed
 }
 
-/// Counts how much of the downloads is done: the files in place, and the parts of a file begun.
+/// Counts how much of each model's download is done: the files in place, and the parts of a file
+/// begun. What runs the models counts for each of them.
 fn count() {
-    let done = FILTER
-        .iter()
-        .map(|file| match file.done() {
-            true => file.transfer(),
-            false if file.zipped.is_none() => fs::metadata(part(&file.path())).map_or(0, |meta| meta.len().min(file.size)),
-            false => 0,
-        })
-        .sum();
-    lock(&STATUS).done = done;
+    let got = |file: &Download| match file.done() {
+        true => file.transfer(),
+        false if file.zipped.is_none() => fs::metadata(part(&file.path())).map_or(0, |meta| meta.len().min(file.size)),
+        false => 0,
+    };
+    {
+        let mut statuses = lock(&STATUS);
+        for which in [Which::Filter, Which::Blocks] {
+            let status = &mut statuses[which.place()];
+            status.total = which.needs().map(Download::transfer).sum();
+            status.done = which.needs().map(got).sum();
+        }
+    }
     tell();
 }
 
-/// Removes the downloaded files, the model let go first.
-fn remove() {
-    *lock(&FILTER_LOADED) = None;
-    for file in &FILTER {
+/// Removes the files of what the settings don't want, the model let go first; what runs the
+/// models goes once neither is wanted.
+fn remove(wanted: [bool; 2]) {
+    if !wanted[Which::Filter.place()] {
+        *lock(&FILTER_LOADED) = None;
+        remove_files(&FILTER);
+    }
+    if !wanted[Which::Blocks.place()] {
+        *lock(&BLOCKS_LOADED) = None;
+        remove_files(&BLOCKS);
+    }
+    if !wanted.contains(&true) {
+        remove_files(&SHARED);
+    }
+    // Only an empty folder goes.
+    for folder in [FILTER_FOLDER, BLOCKS_FOLDER, RUNTIME_FOLDER, PROVIDER_FOLDER] {
+        let _ = fs::remove_dir(self::folder().join(folder));
+    }
+}
+
+fn remove_files(files: &[Download]) {
+    for file in files {
         let _ = fs::remove_file(file.path());
         let _ = fs::remove_file(part(&file.path()));
     }
-    for folder in [FILTER_FOLDER, "onnxruntime-1.31.0", PROVIDER_FOLDER] {
-        let _ = fs::remove_dir(self::folder().join(folder));
+}
+
+/// Removes the folders of the versions of the model of blocks other than the one the program
+/// downloads now.
+fn remove_other_blocks() {
+    for entry in fs::read_dir(folder()).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let other = name.to_str().is_some_and(|name| name.starts_with("blocks-") && name != BLOCKS_FOLDER);
+        if other && entry.path().is_dir() {
+            let _ = fs::remove_dir_all(entry.path());
+        }
     }
 }
 
@@ -505,11 +626,13 @@ fn stop(failure: Failure<Stop>) -> Stop {
 struct Meter {
     last: Instant,
     bytes: u64,
+    /// The models the bytes count for: what runs the models counts for each of them.
+    to: Vec<Which>,
 }
 
 impl Meter {
-    fn new() -> Meter {
-        Meter { last: Instant::now(), bytes: 0 }
+    fn new(to: &[Which]) -> Meter {
+        Meter { last: Instant::now(), bytes: 0, to: to.to_vec() }
     }
 
     /// Bytes that came: counted, and checked against the wish.
@@ -519,21 +642,27 @@ impl Meter {
         }
         self.bytes += bytes as u64;
         let elapsed = self.last.elapsed();
-        let mut status = lock(&STATUS);
-        status.done += bytes as u64;
+        let mut statuses = lock(&STATUS);
+        for which in &self.to {
+            statuses[which.place()].done += bytes as u64;
+        }
         if elapsed >= REPORT {
             let now = self.bytes as f64 / elapsed.as_secs_f64();
-            status.speed = if status.speed == 0.0 { now } else { 0.7 * status.speed + 0.3 * now };
+            for which in &self.to {
+                let status = &mut statuses[which.place()];
+                status.speed = if status.speed == 0.0 { now } else { 0.7 * status.speed + 0.3 * now };
+            }
             (self.last, self.bytes) = (Instant::now(), 0);
-            drop(status);
+            drop(statuses);
             tell();
         }
         Ok(())
     }
 }
 
-/// Downloads a file, unless it is in place, and checks it; it takes its place only when whole.
-fn fetch(file: &Download) -> Result<(), Stop> {
+/// Downloads a file for the models `to`, unless it is in place, and checks it; it takes its place
+/// only when whole.
+fn fetch(file: &Download, to: &[Which]) -> Result<(), Stop> {
     if file.done() {
         return Ok(());
     }
@@ -543,7 +672,7 @@ fn fetch(file: &Download) -> Result<(), Stop> {
         fs::create_dir_all(parent).map_err(disk)?;
     }
     let part = part(&path);
-    let mut meter = Meter::new();
+    let mut meter = Meter::new(to);
     let mut hash = Hash::default();
     match file.zipped {
         Some((offset, packed)) => {
@@ -634,9 +763,9 @@ pub fn filter_ready() -> bool {
 /// are in place, as they are once it has been; whether they are.
 #[cfg(test)]
 pub fn use_downloaded() -> bool {
-    let ready = FILTER.iter().all(Download::done);
+    let ready = Which::Filter.needs().all(Download::done);
     if ready {
-        lock(&STATUS).state = State::Ready;
+        lock(&STATUS)[Which::Filter.place()].state = State::Ready;
     }
     ready
 }
@@ -648,18 +777,40 @@ pub fn find(text: &str) -> Option<Result<Vec<Found>, String>> {
     if !filter_ready() {
         return None;
     }
-    let (runtime, folder) = (FILTER[RUNTIME].path(), folder().join(FILTER_FOLDER));
+    let (runtime, folder) = (SHARED[RUNTIME].path(), folder().join(FILTER_FOLDER));
     Some(placed(&FILTER_LOADED, Which::Filter, |card| Filter::load(&runtime, &folder, card), |model| model.find(text)))
 }
 
-/// One of the models, as where it runs is noted and its mark is named.
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// One of the models: what it needs downloaded, where it runs, and its mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Which {
     Filter,
     Blocks,
 }
 
 impl Which {
+    /// Its place in the wish and in the statuses.
+    fn place(self) -> usize {
+        match self {
+            Which::Filter => 0,
+            Which::Blocks => 1,
+        }
+    }
+
+    /// The model's own files to download: none for a model of blocks next to the program.
+    fn own(self) -> &'static [Download] {
+        match self {
+            Which::Filter => &FILTER,
+            Which::Blocks if beside().is_some() => &[],
+            Which::Blocks => &BLOCKS,
+        }
+    }
+
+    /// All that the model needs downloaded, in the order it comes.
+    fn needs(self) -> impl Iterator<Item = &'static Download> {
+        SHARED.iter().chain(self.own())
+    }
+
     fn name(self) -> &'static str {
         match self {
             Which::Filter => "OpenAI Privacy Filter",
@@ -785,15 +936,24 @@ fn placed<T: Placed, R>(
     work(&mut placed.model)
 }
 
-/// The folder of the model of the blocks of a window, if the model is there.
-fn blocks_folder() -> Option<PathBuf> {
+/// The model of blocks next to the program, as in a test build, if it is there.
+fn beside() -> Option<PathBuf> {
     let beside = std::env::current_exe().ok()?.parent()?.join("blocks");
     beside.join("model.json").is_file().then_some(beside)
 }
 
+/// The folder of the model of the blocks of a window, if the settings want it and it is there:
+/// next to the program, or downloaded whole.
+fn blocks_folder() -> Option<PathBuf> {
+    if !lock(&WISH).wanted[Which::Blocks.place()] {
+        return None;
+    }
+    beside().or_else(|| BLOCKS.iter().all(Download::done).then(|| folder().join(BLOCKS_FOLDER)))
+}
+
 /// Whether the model of the blocks of a window is there, with what runs it.
 pub fn blocks_ready() -> bool {
-    FILTER[RUNTIME].done() && blocks_folder().is_some()
+    SHARED[RUNTIME].done() && blocks_folder().is_some()
 }
 
 /// The blocks of a window on its picture, on a monitor of that scale, or nothing without the
@@ -801,7 +961,7 @@ pub fn blocks_ready() -> bool {
 /// window's thread; windows wait for one another.
 pub fn blocks(picture: &Image, scale: f32) -> Option<Result<Tree, String>> {
     let folder = blocks_folder()?;
-    let runtime = FILTER[RUNTIME].path();
+    let runtime = SHARED[RUNTIME].path();
     Some(placed(&BLOCKS_LOADED, Which::Blocks, |card| Finder::load(&runtime, &folder, card), |model| model.find(picture, scale)))
 }
 
@@ -917,25 +1077,25 @@ mod tests {
         // The test downloads into a folder of its own, never into the program's.
         unsafe { std::env::set_var("LOCALAPPDATA", &root) };
         assert!(folder().starts_with(&root));
-        lock(&STATUS).total = FILTER.iter().map(Download::transfer).sum();
-        for file in [&FILTER[RUNTIME], &FILTER[PROVIDER], &FILTER[COMPILER]] {
-            assert!(fetch(file).is_ok(), "{}", file.name);
+        let filter = || lock(&STATUS)[Which::Filter.place()].done;
+        for file in &SHARED {
+            assert!(fetch(file, &[Which::Filter]).is_ok(), "{}", file.name);
             assert!(file.done(), "{}", file.name);
         }
         let tokenizer = FILTER.iter().find(|file| file.name == "tokenizer.json").unwrap();
-        let started = lock(&STATUS).done;
+        let started = filter();
         let stopper = thread::spawn(move || {
-            while lock(&STATUS).done < started + 10_000_000 {
+            while filter() < started + 10_000_000 {
                 thread::sleep(Duration::from_millis(5));
             }
             INTERRUPT.store(true, Ordering::Release);
         });
-        assert!(matches!(fetch(tokenizer), Err(Stop::Asked)));
+        assert!(matches!(fetch(tokenizer, &[Which::Filter]), Err(Stop::Asked)));
         stopper.join().unwrap();
         let begun = fs::metadata(part(&tokenizer.path())).unwrap().len();
         assert!(begun >= 10_000_000 && begun < tokenizer.size, "{begun}");
         INTERRUPT.store(false, Ordering::Release);
-        assert!(fetch(tokenizer).is_ok());
+        assert!(fetch(tokenizer, &[Which::Filter]).is_ok());
         assert!(tokenizer.done());
         let _ = fs::remove_dir_all(&root);
     }
@@ -949,17 +1109,46 @@ mod tests {
         fs::write(folder.join("model.json"), description).unwrap();
         fs::write(folder.join("areas-frames.onnx"), [0; 1000]).unwrap();
         let size = 1000 + description.len();
-        assert_eq!(described(&folder, true), json!({ "version": "0.2", "size": size, "runs": true }));
+        assert_eq!(described(&folder), json!({ "version": "0.2", "size": size }));
         fs::write(folder.join("model.json"), "not a description").unwrap();
-        assert_eq!(described(&folder, false)["version"], Value::Null);
+        assert_eq!(described(&folder)["version"], Value::Null);
         let _ = fs::remove_dir_all(&folder);
     }
 
     #[test]
     fn the_version_shown_is_the_commit_of_the_files() {
-        let own: Vec<_> = FILTER.iter().filter(|file| file.folder == FILTER_FOLDER).collect();
-        assert_eq!(own.len(), 3);
-        assert!(own.iter().all(|file| file.url.contains(FILTER_VERSION)));
+        assert!(FILTER.iter().all(|file| file.folder == FILTER_FOLDER && file.url.contains(FILTER_VERSION)));
+    }
+
+    /// The model of blocks comes from the program's own site, from the folder of its version, into
+    /// a folder named after it; its description comes first.
+    #[test]
+    fn the_model_of_blocks_comes_from_the_site_at_its_version() {
+        let site = format!("https://shot.ainit.tech/download/models/blocks/{BLOCKS_VERSION}/");
+        assert!(BLOCKS.iter().all(|file| file.url == format!("{site}{}", file.name)), "{site}");
+        assert!(BLOCKS.iter().all(|file| file.folder == BLOCKS_FOLDER && file.zipped.is_none()));
+        assert_eq!(BLOCKS_FOLDER, format!("blocks-{BLOCKS_VERSION}"));
+        assert_eq!(BLOCKS.map(|file| file.name), ["model.json", "areas.onnx"]);
+    }
+
+    /// Downloads the model of blocks from the program's site into a folder of its own, never into
+    /// the program's: its files come whole, and its description has its version. It goes online
+    /// for 79 MB, so it runs only when asked: `cargo test -p ainitshot model_of_blocks_downloads --
+    /// --ignored`.
+    #[test]
+    #[ignore]
+    fn the_model_of_blocks_downloads_from_the_site() {
+        let root = std::env::temp_dir().join("ainitshot-models-blocks");
+        let _ = fs::remove_dir_all(&root);
+        unsafe { std::env::set_var("LOCALAPPDATA", &root) };
+        assert!(folder().starts_with(&root));
+        for file in &BLOCKS {
+            assert!(fetch(file, &[Which::Blocks]).is_ok(), "{}", file.url);
+            assert!(file.done(), "{}", file.name);
+        }
+        let model = described(&folder().join(BLOCKS_FOLDER));
+        assert_eq!(model["version"], BLOCKS_VERSION);
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// Runs the model of blocks as the program does, with ONNX Runtime and the provider of WebGPU
@@ -1072,9 +1261,10 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         unsafe { std::env::set_var("LOCALAPPDATA", &root) };
         assert!(folder().starts_with(&root));
-        for file in [&FILTER[RUNTIME], &FILTER[PROVIDER], &FILTER[COMPILER]] {
-            assert!(fetch(file).is_ok(), "{}", file.name);
+        for file in &SHARED {
+            assert!(fetch(file, &[Which::Blocks]).is_ok(), "{}", file.name);
         }
+        lock(&WISH).wanted = wanted(false, true);
         let beside = std::env::current_exe().unwrap().parent().unwrap().join("blocks");
         let _ = fs::remove_dir_all(&beside);
         fs::create_dir_all(&beside).unwrap();
@@ -1097,8 +1287,23 @@ mod tests {
     }
 
     #[test]
-    fn the_whole_download_is_under_a_gigabyte() {
-        let total: u64 = FILTER.iter().map(Download::transfer).sum();
-        assert!(total > 900_000_000 && total < 1_000_000_000, "{total}");
+    fn the_downloads_are_about_a_gigabyte_and_blocks_a_tenth_of_it() {
+        let total: u64 = SHARED.iter().chain(&FILTER).chain(&BLOCKS).map(Download::transfer).sum();
+        assert!(total > 900_000_000 && total < 1_100_000_000, "{total}");
+        let blocks: u64 = SHARED.iter().chain(&BLOCKS).map(Download::transfer).sum();
+        assert!(blocks > 90_000_000 && blocks < 110_000_000, "{blocks}");
+    }
+
+    /// Each model is told apart in the wish, and the model of blocks isn't there while the settings
+    /// don't want it.
+    #[test]
+    fn each_model_has_its_own_wish() {
+        assert!(wanted(true, false)[Which::Filter.place()]);
+        assert!(!wanted(true, false)[Which::Blocks.place()]);
+        assert_eq!(wanted(false, true), [false, true]);
+        let before = lock(&WISH).wanted;
+        lock(&WISH).wanted = wanted(true, false);
+        assert_eq!(blocks_folder(), None);
+        lock(&WISH).wanted = before;
     }
 }

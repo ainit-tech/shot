@@ -1,6 +1,7 @@
 //! The icon in the notification area. A click on it takes a screenshot; its menu also opens the
-//! folder where everything is saved, the settings, the presentation of how to use the program and
-//! the site's page where people support it, and closes the program. It is also where the program
+//! folder where everything is saved, the history of the searches in AI Mode, the settings, the
+//! presentation of how to use the program and the site's page where people support it, and closes
+//! the program. It is also where the program
 //! tells the user about problems and news, such as a screenshot saved.
 
 use std::io;
@@ -37,6 +38,7 @@ const ID: u32 = 1;
 pub enum Command {
     Capture,
     Folder,
+    History,
     Settings,
     Guide,
     Update,
@@ -51,6 +53,7 @@ const GUIDE: usize = 4;
 const UPDATE: usize = 5;
 const SUPPORT: usize = 6;
 const FOLDER: usize = 7;
+const HISTORY: usize = 8;
 
 pub struct Tray {
     window: HWND,
@@ -121,10 +124,10 @@ fn copy_into(buffer: &mut [u16], text: &str) {
 }
 
 /// Shows the icon's menu at the mouse and returns what was chosen. `hotkey` is shown next to
-/// the screenshot item, and `update` is the item of updates, while there is one. Google's account
-/// isn't here: one signs in once, from the offer as the program starts or from the settings
-/// window. The menu is dark or light as Windows is, and goes from right to left in a language
-/// written so.
+/// the screenshot item, and `update` is the item of updates, while there is one. The history is
+/// AI Mode's own, in the program's window: Google keeps it for an account, and with nobody signed
+/// in its sign-in comes first. The menu is dark or light as Windows is, and goes from right to left
+/// in a language written so.
 pub fn menu(window: HWND, hotkey: &str, update: Option<&str>) -> Option<Command> {
     track(window, hotkey, update, shell::windows_dark())
 }
@@ -135,6 +138,7 @@ fn track(window: HWND, hotkey: &str, update: Option<&str>, dark: bool) -> Option
     // keeps "Alt+~" from turning into "~+Alt" in a menu from right to left.
     let capture = wide(&format!("{}\t{hotkey}\u{200E}", tr("Take a screenshot")));
     let folder = wide(tr("Open the folder"));
+    let history = wide(tr("Search history"));
     let settings = wide(tr("Settings"));
     let guide = wide(tr("How to use"));
     let update = update.map(wide);
@@ -144,6 +148,7 @@ fn track(window: HWND, hotkey: &str, update: Option<&str>, dark: bool) -> Option
         let menu = CreatePopupMenu();
         AppendMenuW(menu, MF_STRING, CAPTURE, capture.as_ptr());
         AppendMenuW(menu, MF_STRING, FOLDER, folder.as_ptr());
+        AppendMenuW(menu, MF_STRING, HISTORY, history.as_ptr());
         AppendMenuW(menu, MF_STRING, SETTINGS, settings.as_ptr());
         AppendMenuW(menu, MF_STRING, GUIDE, guide.as_ptr());
         if let Some(update) = &update {
@@ -175,6 +180,7 @@ fn track(window: HWND, hotkey: &str, update: Option<&str>, dark: bool) -> Option
         match chosen as usize {
             CAPTURE => Some(Command::Capture),
             FOLDER => Some(Command::Folder),
+            HISTORY => Some(Command::History),
             SETTINGS => Some(Command::Settings),
             GUIDE => Some(Command::Guide),
             UPDATE => Some(Command::Update),

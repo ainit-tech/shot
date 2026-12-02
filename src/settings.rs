@@ -32,6 +32,9 @@ pub struct Settings {
     pub privacy_filter: bool,
     /// Whether OpenAI Privacy Filter runs on the graphics card, if it can: the processor runs it otherwise.
     pub privacy_filter_on_graphics_card: bool,
+    /// Whether the frozen screen has our model of the blocks of a window: the program downloads it,
+    /// or removes it.
+    pub blocks_model: bool,
     /// Whether the model of the blocks of a window runs on the graphics card, if it can.
     pub blocks_on_graphics_card: bool,
     /// Whether a chime says that the microphone has begun to listen to a question asked aloud.
@@ -204,6 +207,7 @@ impl Settings {
             autoupdate: true,
             privacy_filter: true,
             privacy_filter_on_graphics_card: true,
+            blocks_model: true,
             blocks_on_graphics_card: true,
             listening_sound: true,
             record_with_graphics_card: true,
@@ -293,6 +297,9 @@ privacy_filter = {privacy_filter}
 {privacy_filter_on_graphics_card_note}
 privacy_filter_on_graphics_card = {privacy_filter_on_graphics_card}
 
+{blocks_model_note}
+blocks_model = {blocks_model}
+
 {blocks_on_graphics_card_note}
 blocks_on_graphics_card = {blocks_on_graphics_card}
 
@@ -345,6 +352,8 @@ first = \"{first}\"
             privacy_filter = self.privacy_filter,
             privacy_filter_on_graphics_card_note = notes.privacy_filter_on_graphics_card,
             privacy_filter_on_graphics_card = self.privacy_filter_on_graphics_card,
+            blocks_model_note = notes.blocks_model,
+            blocks_model = self.blocks_model,
             blocks_on_graphics_card_note = notes.blocks_on_graphics_card,
             blocks_on_graphics_card = self.blocks_on_graphics_card,
             listening_sound_note = notes.listening_sound,
@@ -470,6 +479,7 @@ impl Notes {
             autoupdate: tr_in(language, self.autoupdate),
             privacy_filter: tr_in(language, self.privacy_filter),
             privacy_filter_on_graphics_card: tr_in(language, self.privacy_filter_on_graphics_card),
+            blocks_model: tr_in(language, self.blocks_model),
             blocks_on_graphics_card: tr_in(language, self.blocks_on_graphics_card),
             listening_sound: tr_in(language, self.listening_sound),
             record_with_graphics_card: tr_in(language, self.record_with_graphics_card),
@@ -491,7 +501,7 @@ impl Notes {
 
 /// The comments of the settings file in English, for the test that every catalog has them.
 #[cfg(test)]
-pub fn notes() -> [&'static str; 22] {
+pub fn notes() -> [&'static str; 23] {
     let Notes {
         head,
         hotkey,
@@ -500,6 +510,7 @@ pub fn notes() -> [&'static str; 22] {
         autoupdate,
         privacy_filter,
         privacy_filter_on_graphics_card,
+        blocks_model,
         blocks_on_graphics_card,
         listening_sound,
         record_with_graphics_card,
@@ -517,9 +528,9 @@ pub fn notes() -> [&'static str; 22] {
         buttons,
     } = NOTES;
     [
-        head, hotkey, language, autostart, autoupdate, privacy_filter, privacy_filter_on_graphics_card, blocks_on_graphics_card,
-        listening_sound, record_with_graphics_card, frames_per_second, colors, width, ask, copy, folder, name, panels, tools, queries,
-        first, buttons,
+        head, hotkey, language, autostart, autoupdate, privacy_filter, privacy_filter_on_graphics_card, blocks_model,
+        blocks_on_graphics_card, listening_sound, record_with_graphics_card, frames_per_second, colors, width, ask, copy, folder,
+        name, panels, tools, queries, first, buttons,
     ]
 }
 
@@ -532,6 +543,7 @@ struct Notes {
     autoupdate: &'static str,
     privacy_filter: &'static str,
     privacy_filter_on_graphics_card: &'static str,
+    blocks_model: &'static str,
     blocks_on_graphics_card: &'static str,
     listening_sound: &'static str,
     record_with_graphics_card: &'static str,
@@ -566,6 +578,10 @@ const NOTES: Notes = Notes {
 # downloads it by itself, about 950 MB, and masks without it meanwhile; false removes it.",
     privacy_filter_on_graphics_card: "# Run OpenAI Privacy Filter on the graphics card. If false, or if the card can't run it, the
 # processor does.",
+    blocks_model: "# ainitShot Blocks, our model of the blocks of a window, an alpha version: on the frozen screen the
+# block under the mouse lights up, and a click takes it. It runs on the computer. The program
+# downloads it by itself, about 100 MB, and lights up whole windows without it meanwhile; false
+# removes it.",
     blocks_on_graphics_card: "# Run the model of the blocks of a window on the graphics card. If false, or if the card can't run
 # it, the processor does.",
     listening_sound: "# A short sound as the microphone begins to listen to a question asked aloud: the sign to speak.",

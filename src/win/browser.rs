@@ -79,6 +79,9 @@ const SPARE_DELAY: u32 = 3000;
 const STEP: i32 = 32;
 /// The most characters of a question in a window's title.
 const TITLE_LENGTH: usize = 80;
+/// How wide a window opened at an address of its own is at least, at the scale of 100%, where the
+/// monitor lets it: AI Mode shows the rail of its conversations beside them.
+const OPENED_WIDTH: i32 = 1200;
 /// What the page has heard of a question asked aloud, for the window that listens: a [`Heard`] in
 /// a box in `lparam`.
 pub const WM_HEARD: u32 = WM_APP + 3;
@@ -347,7 +350,7 @@ struct Page {
 }
 
 impl Page {
-    fn new(window: HWND, icons: Vec<HICON>, spare: bool) -> Self {
+    fn new(window: HWND, icons: Vec<HICON>, spare: bool, opened: bool) -> Self {
         Page {
             window,
             icons,
@@ -364,7 +367,7 @@ impl Page {
             reveal: false,
             told_page: None,
             behind_card: false,
-            opened: false,
+            opened,
             account: false,
             titled: false,
         }
@@ -410,7 +413,7 @@ pub fn ask(url: &str, job: Job, selection: Option<Rect>) -> Result<(), String> {
     });
     let (window, fresh, coming) = match spare {
         Some((window, fresh, loading)) => (window, ai_mode && fresh, ai_mode && !fresh && loading),
-        None => (new_page(false)?, false, false),
+        None => (new_page(false, false)?, false, false),
     };
     if !fresh && !coming {
         load_in(window, url)?;
@@ -468,7 +471,7 @@ pub fn prepare() {
         // WebView2 has called in, in the middle of something.
         None => {}
         Some(None) => {
-            if let Ok(window) = new_page(true) {
+            if let Ok(window) = new_page(true, false) {
                 refresh(window);
             }
         }
@@ -656,6 +659,22 @@ fn tell(listener: HWND, heard: Heard) {
     }
 }
 
+/// Opens AI Mode's history of searches, as the item of the icon's menu asks: AI Mode itself, whose
+/// rail lists the conversations, in a window of its own that shows Google's page as it is. Google
+/// keeps the history for an account only: while nobody is known to be signed in in the windows,
+/// Google's sign-in opens first and goes on to AI Mode after it.
+pub fn history() -> Result<(), String> {
+    open(&history_address(app::signed_in()))
+}
+
+/// Where the history opens, as whether someone is signed in is known.
+fn history_address(signed_in: Option<bool>) -> String {
+    match signed_in {
+        Some(false) => format!("{ACCOUNT}ServiceLogin?continue={}", query::encode(query::AI_MODE)),
+        _ => query::AI_MODE.to_string(),
+    }
+}
+
 /// Opens the address in a window of its own in the middle of the monitor under the mouse and
 /// brings the window to the front; a window opened so before and still in sight takes it instead.
 pub fn open(url: &str) -> Result<(), String> {
@@ -666,7 +685,7 @@ pub fn open(url: &str) -> Result<(), String> {
     });
     let window = match open {
         Some(window) => window,
-        None => new_page(false)?,
+        None => new_page(false, true)?,
     };
     if let Err(problem) = load_in(window, url) {
         if open.is_none() {
@@ -744,11 +763,12 @@ fn bring_up(window: HWND) {
 }
 
 /// Makes a new window, hidden, and has WebView2 make its page, starting WebView2 with the
-/// program's own profile first if it hasn't started yet: the page comes a moment later.
-fn new_page(spare: bool) -> Result<HWND, String> {
+/// program's own profile first if it hasn't started yet: the page comes a moment later. A window
+/// `opened` at an address of its own shows Google's pages as they are.
+fn new_page(spare: bool, opened: bool) -> Result<HWND, String> {
     let window = create_window().map_err(|e| format!("{} {e}.", tr("The window wasn't made:")))?;
     let icons = tray::give_icon(window);
-    BROWSER.with(|browser| browser.borrow_mut().pages.push(Page::new(window, icons, spare)));
+    BROWSER.with(|browser| browser.borrow_mut().pages.push(Page::new(window, icons, spare, opened)));
     let (environment, starting) = BROWSER.with(|browser| {
         let browser = browser.borrow();
         (browser.environment.clone(), browser.starting)
@@ -866,8 +886,11 @@ fn controller_ready(window: HWND, controller: ICoreWebView2Controller) {
 }
 
 /// Puts the page into the window and, if the window is shown, gives it the keyboard. The page is
-/// dark until it is drawn, as the window is. Every page gets the program's tidying and speech
-/// scripts before its own, the window's title follows the page's unless it has its question's,
+/// dark until it is drawn, as the window is. Every page gets the program's speech script before
+/// its own, and the page of a query its tidying and the strip that invites to sign in too: a window
+/// opened at an address of its own, as AI Mode's history or Google's account, shows Google's page
+/// as it is, with its header and the rail of conversations. The window's title follows the page's
+/// unless it has its question's,
 /// a query waiting for the page runs its script as soon as the page's document is there, and
 /// the script tells the program how it went. A link that would open a new window, or that leaves
 /// Google, opens in the user's own browser. The microphone is the page's only for a question
@@ -879,7 +902,11 @@ fn attach(controller: &ICoreWebView2Controller, window: HWND) -> windows_core::R
         let dark = COREWEBVIEW2_COLOR { A: 255, R: 0x20, G: 0x20, B: 0x20 };
         controller.cast::<ICoreWebView2Controller2>()?.SetDefaultBackgroundColor(dark)?;
         let webview = controller.CoreWebView2()?;
-        for script in [query::TIDY_SCRIPT.to_string(), query::sign_in_script(), SPEECH_SCRIPT.to_string()] {
+        let scripts = match page_of(window, |page| page.opened) == Some(true) {
+            true => vec![SPEECH_SCRIPT.to_string()],
+            false => vec![query::TIDY_SCRIPT.to_string(), query::sign_in_script(), SPEECH_SCRIPT.to_string()],
+        };
+        for script in scripts {
             let script = wide(&script);
             let added = AddScriptToExecuteOnDocumentCreatedCompletedHandler::create(Box::new(|_, _| Ok(())));
             webview.AddScriptToExecuteOnDocumentCreated(ComText(script.as_ptr()), &added)?;
@@ -1510,17 +1537,22 @@ fn seen_at(place: Rect) -> Rect {
 }
 
 /// Where the window appears when no query brings it: in the middle of the monitor under the
-/// mouse, as tall as most of it and about half as wide.
+/// mouse, as tall as most of it and about half as wide, but wide enough for AI Mode to show the
+/// rail of its conversations beside them, where the monitor lets it.
 fn place() -> Rect {
     let mut cursor = POINT::default();
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let (mut dpi, mut unused) = (96, 96);
     unsafe {
         GetCursorPos(&mut cursor);
-        GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), &mut info);
+        let monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST);
+        GetMonitorInfoW(monitor, &mut info);
+        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut unused);
     }
     let work = info.rcWork;
     let (width, height) = (work.right - work.left, work.bottom - work.top);
-    let (w, h) = ((width * 45 / 100).max(width.min(960)), height * 88 / 100);
+    let wide = OPENED_WIDTH * dpi as i32 / 96;
+    let (w, h) = ((width * 45 / 100).max(width.min(wide)), height * 88 / 100);
     let (left, top) = (work.left + (width - w) / 2, work.top + (height - h) / 2);
     Rect::new(left, top, left + w, top + h)
 }
@@ -2188,15 +2220,50 @@ pub(super) mod tests {
         assert!(title.contains("Google"), "the page didn't open: «{title}»");
     }
 
-    /// Opens AI Mode in the window with a profile where nobody is signed in to Google and checks
-    /// that the page invites to sign in. It shows the window and goes online, so it runs only when
-    /// asked: `LOCALAPPDATA=<folder> cargo test -p ainitshot invites -- --ignored`. With
+    /// The history opens AI Mode, and Google's sign-in first while nobody is known to be signed in,
+    /// which goes on to AI Mode after it.
+    #[test]
+    fn the_history_signs_in_first_while_nobody_is() {
+        assert_eq!(history_address(Some(true)), "https://www.google.com/ai");
+        assert_eq!(history_address(None), "https://www.google.com/ai");
+        let signing_in = "https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fwww.google.com%2Fai";
+        assert_eq!(history_address(Some(false)), signing_in);
+    }
+
+    /// Opens the history: AI Mode in a window of its own that shows Google's page as it is, with
+    /// the rail of conversations and Google's own header, without the strip of the program's that
+    /// invites to sign in. It shows the window and goes online, so it runs only when asked:
+    /// `LOCALAPPDATA=<folder> cargo test -p ainitshot history_shows -- --ignored`. With
+    /// `SCREENSHOT_PREVIEW=<file.png>` it also saves what the page shows.
+    #[test]
+    #[ignore]
+    fn the_history_shows_ai_mode_as_it_is() {
+        unsafe { CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32) };
+        history().unwrap();
+        let rail = "!!document.querySelector('[data-xid=\"m3fCN\"]')?.checkVisibility()";
+        let found = pump_until(40, || controller().is_some() && evaluate(rail) == "true");
+        pump_until(2, || false);
+        let strip = evaluate("!!document.getElementById('ainitshot-sign-in')");
+        let header = evaluate("!!document.querySelector('body > header, #cnt > div:has(#gb)')?.checkVisibility()");
+        if let Some(file) = std::env::var_os("SCREENSHOT_PREVIEW") {
+            save_page(&file.to_string_lossy());
+        }
+        close();
+        assert!(found, "the rail of conversations doesn't show");
+        assert_eq!((strip.as_str(), header.as_str()), ("false", "true"));
+    }
+
+    /// Opens AI Mode in the window of a query with a profile where nobody is signed in to Google
+    /// and checks that the page invites to sign in. It shows the window and goes online, so it runs
+    /// only when asked: `LOCALAPPDATA=<folder> cargo test -p ainitshot invites -- --ignored`. With
     /// `SCREENSHOT_PREVIEW=<file.png>` it also saves what the page shows.
     #[test]
     #[ignore]
     fn the_window_invites_to_sign_in_while_nobody_is() {
         unsafe { CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32) };
-        open(query::AI_MODE).unwrap();
+        let window = new_page(false, false).unwrap();
+        load_in(window, query::AI_MODE).unwrap();
+        bring_up(window);
         let found = pump_until(40, || controller().is_some() && evaluate("!!document.getElementById('ainitshot-sign-in')") == "true");
         if let (true, Some(file)) = (found, std::env::var_os("SCREENSHOT_PREVIEW")) {
             pump_until(1, || false);
