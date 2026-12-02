@@ -468,7 +468,7 @@
     "ui.pause": "Jeda",
     "ui.chapters": "Bab",
     "scenes.freeze.title": "Satu tombol untuk screenshot",
-    "scenes.freeze.caption": "{hotkey} membekukan layar. Klik jendela untuk mengambilnya utuh, atau seret di atas bagian yang Anda perlukan. Tekan {hotkey} sekali lagi untuk memilih ulang.",
+    "scenes.freeze.caption": "{hotkey} membekukan layar. Satu klik mengambil blok di bawah mouse — panel, daftar, atau kartu; Ctrl dan klik mengambil seluruh jendela; dan seret mengambil bagian mana pun. Tekan {hotkey} sekali lagi untuk memilih ulang.",
     "scenes.magic.title": "Pensil ajaib",
     "scenes.magic.caption": "Lingkari sesuatu dengan asal, dan dapatkan oval atau persegi panjang yang rapi.",
     "scenes.cover.title": "Persegi panjang terisi",
