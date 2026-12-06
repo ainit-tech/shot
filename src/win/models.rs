@@ -294,6 +294,14 @@ pub fn prefer(filter: bool, blocks: bool) {
     if cards.filter != filter {
         (cards.filter, cards.filter_ran, cards.filter_turn) = (filter, None, cards.filter_turn.wrapping_add(1));
         let _ = fs::remove_file(Which::Filter.mark());
+        // Leaving the card, the filter gives its memory there back at once, as it would go anyway.
+        if !filter {
+            thread::spawn(|| {
+                if lock(&FILTER_LOADED).take_if(|loaded| loaded.device == Device::Card).is_some() {
+                    free_the_card();
+                }
+            });
+        }
     }
     let blocks_to_card = blocks && !cards.blocks;
     if cards.blocks != blocks {
@@ -566,8 +574,11 @@ fn count() {
 /// models goes once neither is wanted.
 fn remove(wanted: [bool; 2]) {
     if !wanted[Which::Filter.place()] {
-        *lock(&FILTER_LOADED) = None;
+        let gone = lock(&FILTER_LOADED).take().map(|loaded| loaded.device);
         remove_files(&FILTER);
+        if gone == Some(Device::Card) {
+            free_the_card();
+        }
     }
     if !wanted[Which::Blocks.place()] {
         *lock(&BLOCKS_LOADED) = None;
@@ -1010,6 +1021,21 @@ fn ran(how: impl FnOnce(&mut Cards)) {
     tell();
 }
 
+/// Gives the card back the memory of OpenAI Privacy Filter, let go from it. ONNX Runtime keeps the
+/// buffers of all the models on the card in one context and gives them back only once none of
+/// its models is loaded there: the model of blocks on the card is let go too, and made ready again
+/// a moment later. The filter on the card took 1.2 GB more, and kept it while the program ran.
+fn free_the_card() {
+    let mut blocks = lock(&BLOCKS_LOADED);
+    if !blocks.as_ref().is_some_and(|loaded| loaded.device == Device::Card) {
+        return;
+    }
+    *blocks = None;
+    drop(blocks);
+    eprintln!("The model of blocks let go with OpenAI Privacy Filter, to be made ready again");
+    thread::spawn(make_ready);
+}
+
 /// Lets a model go once it has lain unused long enough, but for the model of blocks on the card.
 fn watch() {
     if WATCHED.swap(true, Ordering::AcqRel) {
@@ -1019,11 +1045,15 @@ fn watch() {
         loop {
             thread::sleep(Duration::from_secs(30));
             let mut filter = lock(&FILTER_LOADED);
-            if filter.as_ref().is_some_and(|loaded| loaded.used.elapsed() > KEPT) {
+            let unused = filter.as_ref().filter(|loaded| loaded.used.elapsed() > KEPT).map(|loaded| loaded.device);
+            if unused.is_some() {
                 *filter = None;
                 eprintln!("OpenAI Privacy Filter let go");
             }
             drop(filter);
+            if unused == Some(Device::Card) {
+                free_the_card();
+            }
             let mut blocks = lock(&BLOCKS_LOADED);
             if blocks.as_ref().is_some_and(|loaded| loaded.device != Device::Card && loaded.used.elapsed() > KEPT) {
                 *blocks = None;
@@ -1248,6 +1278,106 @@ mod tests {
         }
         let _ = fs::remove_dir_all(&beside);
         let _ = fs::remove_dir_all(&root);
+        end();
+    }
+
+    /// The memory of this process as the taskbar and Task Manager count it: private bytes, the
+    /// working set and its peak, and the memory of the graphics card it holds, dedicated and shared,
+    /// in MB.
+    fn memory_now() -> String {
+        let pid = std::process::id();
+        let script = format!(
+            "$p = Get-Process -Id {pid}; \
+             $g = (Get-Counter -Counter '\\GPU Process Memory(pid_{pid}_*)\\Dedicated Usage','\\GPU Process Memory(pid_{pid}_*)\\Shared Usage' -ErrorAction SilentlyContinue).CounterSamples; \
+             $d = ($g | Where-Object Path -like '*dedicated usage' | Measure-Object CookedValue -Sum).Sum; \
+             $s = ($g | Where-Object Path -like '*shared usage' | Measure-Object CookedValue -Sum).Sum; \
+             '{{0:N0}} private, {{1:N0}} working set (peak {{2:N0}}), card {{3:N0}} dedicated, {{4:N0}} shared' -f \
+             ($p.PrivateMemorySize64/1MB), ($p.WorkingSet64/1MB), ($p.PeakWorkingSet64/1MB), ($d/1MB), ($s/1MB)"
+        );
+        let out = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &script]).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    /// What the models hold, in memory and on the graphics card, step by step as the program uses
+    /// them: the model of blocks made ready as after the program's start, then windows of many
+    /// sizes, as frozen screens bring them, then OpenAI Privacy Filter on the card, and each let
+    /// go. `ORT_WEBGPU_BUFFERS` changes how the card keeps the buffers of runs. The downloads go
+    /// into `MODELS_MEMORY_ROOT`, kept between runs, never into the program's folder. It needs a
+    /// graphics card and goes online for a gigabyte the first time, so it runs only when asked:
+    /// `BLOCKS_MODEL=<folder> MODELS_MEMORY_ROOT=<folder> cargo test -p ainitshot memory_of_the_models
+    /// -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn memory_of_the_models_on_the_card() {
+        let model = PathBuf::from(std::env::var_os("BLOCKS_MODEL").expect("BLOCKS_MODEL names a version's folder"));
+        let root = PathBuf::from(std::env::var_os("MODELS_MEMORY_ROOT").expect("MODELS_MEMORY_ROOT names a folder"));
+        unsafe { std::env::set_var("LOCALAPPDATA", &root) };
+        assert!(folder().starts_with(&root));
+        for file in SHARED.iter().chain(&FILTER) {
+            assert!(fetch(file, &[Which::Filter]).is_ok(), "{}", file.name);
+        }
+        let beside = std::env::current_exe().unwrap().parent().unwrap().join("blocks");
+        let _ = fs::remove_dir_all(&beside);
+        fs::create_dir_all(&beside).unwrap();
+        for name in ["model.json", "areas.onnx"] {
+            fs::copy(model.join(name), beside.join(name)).unwrap();
+        }
+        lock(&WISH).wanted = wanted(true, true);
+        lock(&STATUS)[Which::Filter.place()].state = State::Ready;
+        prefer(true, true);
+        let mode = std::env::var("ORT_WEBGPU_BUFFERS").unwrap_or_else(|_| "the default".into());
+        println!("buffers of runs kept: {mode}");
+        println!("start: {}", memory_now());
+        let started = Instant::now();
+        make_ready();
+        println!("blocks made ready in {:.2?}: {}", started.elapsed(), memory_now());
+        assert_eq!(lock(&CARDS).blocks_ran, Some(Device::Card));
+        // A picture with something in it, of each size.
+        let picture = |wide: u32, high: u32| Image {
+            width: wide,
+            height: high,
+            pixels: (0..wide * high).flat_map(|i| {
+                let (x, y) = (i % wide, i / wide);
+                let shade = if (x / 97 + y / 61) % 3 == 0 { 40 } else { 230 };
+                [shade, shade, shade, 255]
+            }).collect(),
+        };
+        let sizes = [(3440, 1400), (1720, 1400), (2560, 1368), (1200, 800), (900, 640), (1000, 700), (3000, 1300), (1920, 1080), (800, 1200), (1400, 3440)];
+        for (wide, high) in sizes {
+            let window = picture(wide, high);
+            let started = Instant::now();
+            let tree = blocks(&window, 1.0).expect("the model is beside the test").unwrap();
+            println!("{wide}x{high}: {} blocks in {:.2?}: {}", tree.rects().len(), started.elapsed(), memory_now());
+        }
+        let text = "Alice Johnson lives at 42 Baker Street, London. Write to alice.johnson@example.com or call +44 20 7946 0958 before 12 March 2027.";
+        let started = Instant::now();
+        let found = find(text).expect("OpenAI Privacy Filter is downloaded").unwrap();
+        println!("privacy filter loaded and ran in {:.2?}, {} found: {}", started.elapsed(), found.len(), memory_now());
+        assert_eq!(lock(&CARDS).filter_ran, Some(Device::Card));
+        for _ in 0..3 {
+            find(text);
+        }
+        println!("privacy filter ran 3 times more: {}", memory_now());
+        // As after ten minutes without masking.
+        let gone = lock(&FILTER_LOADED).take().map(|loaded| loaded.device);
+        if gone == Some(Device::Card) {
+            free_the_card();
+        }
+        thread::sleep(Duration::from_secs(2));
+        println!("privacy filter let go: {}", memory_now());
+        let started = Instant::now();
+        while lock(&BLOCKS_LOADED).is_none() && started.elapsed() < Duration::from_secs(90) {
+            thread::sleep(Duration::from_millis(200));
+        }
+        thread::sleep(Duration::from_secs(5));
+        println!("blocks made ready again in {:.2?}: {}", started.elapsed(), memory_now());
+        let started = Instant::now();
+        blocks(&picture(1920, 1080), 1.0);
+        println!("the next window, in {:.2?}: {}", started.elapsed(), memory_now());
+        *lock(&BLOCKS_LOADED) = None;
+        thread::sleep(Duration::from_secs(2));
+        println!("blocks let go: {}", memory_now());
+        let _ = fs::remove_dir_all(&beside);
         end();
     }
 

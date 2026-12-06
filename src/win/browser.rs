@@ -2220,6 +2220,48 @@ pub(super) mod tests {
         assert!(title.contains("Google"), "the page didn't open: «{title}»");
     }
 
+    /// The memory of the processes of WebView2 under this one, the windows' browser: how many, and
+    /// their private bytes and working set together, in MB.
+    fn webview_memory() -> String {
+        let pid = std::process::id();
+        let script = format!(
+            "$all = Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, WorkingSetSize, PrivatePageCount; \
+             $ids = @({pid}); $added = $true; \
+             while ($added) {{ $added = $false; foreach ($p in $all) {{ if (($ids -contains $p.ParentProcessId) -and -not ($ids -contains $p.ProcessId)) {{ $ids += $p.ProcessId; $added = $true }} }} }}; \
+             $kids = @($all | Where-Object {{ ($ids -contains $_.ProcessId) -and $_.ProcessId -ne {pid} }}); \
+             '{{0}} processes, {{1:N0}} private, {{2:N0}} working set' -f $kids.Count, \
+             (($kids | Measure-Object PrivatePageCount -Sum).Sum/1MB), (($kids | Measure-Object WorkingSetSize -Sum).Sum/1MB)"
+        );
+        let out = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &script]).output().unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    /// What the windows of Google hold in WebView2's processes: the spare page with AI Mode loaded
+    /// hidden, as after the program's start, then the history opened beside it, then closed. It
+    /// goes online, so it runs only when asked: `LOCALAPPDATA=<folder> cargo test -p ainitshot
+    /// memory_of_the_windows -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn memory_of_the_windows_of_google() {
+        unsafe { CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32) };
+        println!("start: {}", webview_memory());
+        prepare();
+        pump_until(40, is_ready);
+        pump_until(5, || false);
+        println!("spare page ready: {}", webview_memory());
+        history().unwrap();
+        let window = window().unwrap();
+        pump_until(30, || controller().is_some() && title_of(window).contains("Google"));
+        pump_until(5, || false);
+        println!("history open: {}", webview_memory());
+        destroy(window);
+        pump_until(10, || false);
+        println!("history closed: {}", webview_memory());
+        close();
+        pump_until(10, || false);
+        println!("all closed: {}", webview_memory());
+    }
+
     /// The history opens AI Mode, and Google's sign-in first while nobody is known to be signed in,
     /// which goes on to AI Mode after it.
     #[test]

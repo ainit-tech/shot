@@ -90,9 +90,20 @@ fn on_card(
     if devices.is_empty() {
         return Err("WebGPU found no graphics card".into());
     }
+    let card_options = card_options();
     Session::builder(environment)
         .and_then(options)
-        .and_then(|builder| builder.with_devices(devices, None).map_err(Into::into))
+        .and_then(|builder| builder.with_devices(devices, Some(&card_options)).map_err(Into::into))
         .and_then(|mut builder| builder.commit_from_file(graph))
         .map_err(|error| error.to_string())
+}
+
+/// The options of the provider of WebGPU. The buffers of a run go back to the card once the run
+/// is over: by default the provider keeps them for the next run, and the model of blocks, which
+/// stays loaded, held 2 to 3 GB so, which Windows counts in the program's private bytes. The model
+/// is no slower without them. `ORT_WEBGPU_BUFFERS` names another way, for finding out what each
+/// costs: "bucket", the provider's own, "simple" or "disabled".
+fn card_options() -> Vec<(String, String)> {
+    let mode = std::env::var("ORT_WEBGPU_BUFFERS").unwrap_or_else(|_| "lazyRelease".into());
+    vec![(format!("{WEBGPU}.storageBufferCacheMode"), mode)]
 }
