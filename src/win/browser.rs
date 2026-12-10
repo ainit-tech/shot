@@ -2262,6 +2262,25 @@ pub(super) mod tests {
         println!("all closed: {}", webview_memory());
     }
 
+    /// A window of Google, made as every one of them is, has the program's icon at both sizes, as
+    /// a taskbar asks the window for it, and its class has it too.
+    #[test]
+    fn a_window_of_google_has_the_programs_icon() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GCLP_HICON, GCLP_HICONSM, GetClassLongPtrW, ICON_BIG, ICON_SMALL, SendMessageW, WM_GETICON,
+        };
+        let window = create_window().unwrap();
+        let icons = tray::give_icon(window);
+        let asked = |kind| unsafe { SendMessageW(window, WM_GETICON, kind as usize, 0) };
+        let classed = |index| unsafe { GetClassLongPtrW(window, index) };
+        let found = [asked(ICON_BIG), asked(ICON_SMALL), classed(GCLP_HICON) as isize, classed(GCLP_HICONSM) as isize];
+        unsafe { DestroyWindow(window) };
+        for icon in icons {
+            unsafe { DestroyIcon(icon) };
+        }
+        assert!(found.iter().all(|&icon| icon != 0), "{found:?}");
+    }
+
     /// The history opens AI Mode, and Google's sign-in first while nobody is known to be signed in,
     /// which goes on to AI Mode after it.
     #[test]
