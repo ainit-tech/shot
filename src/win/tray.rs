@@ -11,19 +11,20 @@ use std::sync::OnceLock;
 
 use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::{CreateBitmap, CreateDIBSection, DIB_RGB_COLORS, DeleteObject};
-use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows_sys::Win32::UI::HiDpi::{GetDpiForSystem, GetDpiForWindow, GetSystemMetricsForDpi};
 use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIIF_LARGE_ICON, NIIF_NOSOUND, NIIF_USER, NIIF_WARNING, NIM_ADD,
     NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreateIconIndirect, CreatePopupMenu, DestroyIcon, DestroyMenu, GetCursorPos, HICON, ICON_BIG,
-    ICON_SMALL, ICONINFO, MF_SEPARATOR, MF_STRING, PostMessageW, SM_CXICON, SM_CXSMICON, SPI_GETWORKAREA, SendMessageW,
-    SetForegroundWindow, SystemParametersInfoW, TPM_BOTTOMALIGN, TPM_LAYOUTRTL, TPM_NOANIMATION, TPM_RETURNCMD,
-    TPM_RIGHTALIGN, TPM_RIGHTBUTTON, TrackPopupMenu, WM_APP, WM_NULL, WM_SETICON,
+    AppendMenuW, CreateIconIndirect, CreatePopupMenu, DestroyIcon, DestroyMenu, GetCursorPos, GetSystemMetrics, HICON,
+    ICON_BIG, ICON_SMALL, ICONINFO, IMAGE_ICON, LR_SHARED, LoadImageW, MF_SEPARATOR, MF_STRING, PostMessageW,
+    SM_CXICON, SM_CXSMICON, SPI_GETWORKAREA, SendMessageW, SetForegroundWindow, SystemParametersInfoW, TPM_BOTTOMALIGN,
+    TPM_LAYOUTRTL, TPM_NOANIMATION, TPM_RETURNCMD, TPM_RIGHTALIGN, TPM_RIGHTBUTTON, TrackPopupMenu, WM_APP, WM_NULL,
+    WM_SETICON, WNDCLASSEXW,
 };
-use windows_sys::core::PCSTR;
+use windows_sys::core::{PCSTR, PCWSTR};
 use windows_sys::w;
 
 use super::gdi::bitmap_info;
@@ -243,6 +244,18 @@ pub fn give_icon(window: HWND) -> Vec<HICON> {
     icons
 }
 
+/// What a window class of the program has but for its own fields: the program's icon at both
+/// sizes, from the program's file, which a taskbar or Alt+Tab may take in place of the window's
+/// own. The icons are shared, never destroyed; a file without the icon gives none.
+pub fn with_icons() -> WNDCLASSEXW {
+    let icon = |metric| unsafe {
+        let size = GetSystemMetrics(metric);
+        // The group of the icon's images is resource 1, as build.rs puts it into the file.
+        LoadImageW(GetModuleHandleW(null()), 1usize as PCWSTR, IMAGE_ICON, size, size, LR_SHARED)
+    };
+    WNDCLASSEXW { hIcon: icon(SM_CXICON), hIconSm: icon(SM_CXSMICON), ..Default::default() }
+}
+
 /// The program's icon, `size` pixels square.
 fn create_icon_of(size: i32) -> io::Result<HICON> {
     let size = size.max(16);
@@ -410,6 +423,13 @@ mod tests {
         }
         unsafe { DestroyWindow(window) };
         assert_eq!(taken, [(true, true); 5]);
+    }
+
+    /// The program's file has its icon, as build.rs puts it there, at both sizes of a window class.
+    #[test]
+    fn the_file_has_the_programs_icon() {
+        let class = with_icons();
+        assert!(!class.hIcon.is_null() && !class.hIconSm.is_null());
     }
 
     /// The item of an update to a version made up for the pictures.

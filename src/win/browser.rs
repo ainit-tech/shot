@@ -1446,7 +1446,7 @@ fn create_window() -> io::Result<HWND> {
             hCursor: LoadCursorW(null_mut(), IDC_ARROW),
             hbrBackground: CreateSolidBrush(BACKGROUND),
             lpszClassName: CLASS,
-            ..Default::default()
+            ..super::tray::with_icons()
         };
         // The class stays registered after the first window.
         RegisterClassExW(&class);

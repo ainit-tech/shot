@@ -19,7 +19,7 @@ use windows_sys::Win32::System::Console::{CTRL_CLOSE_EVENT, SetConsoleCtrlHandle
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
-use windows_sys::Win32::UI::Shell::NIN_BALLOONUSERCLICK;
+use windows_sys::Win32::UI::Shell::{NIN_BALLOONUSERCLICK, SHCNE_UPDATEITEM, SHCNF_PATHW, SHChangeNotify};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, FindWindowW,
     GetMessageW, MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MSG, MessageBoxW, PostMessageW,
@@ -319,7 +319,7 @@ pub fn run() -> io::Result<()> {
             lpfnWndProc: Some(window_proc),
             hInstance: module,
             lpszClassName: w!("ainitShot.main"),
-            ..Default::default()
+            ..super::tray::with_icons()
         };
         if RegisterClassExW(&class) == 0 {
             return Err(last_error());
@@ -353,6 +353,12 @@ pub fn run() -> io::Result<()> {
         if std::env::args().any(|argument| argument == "--updated") {
             let version = crate::update::Version::current().to_string();
             announce(tr("ainitShot is updated"), &tr("Version {version} is installed.").replace("{version}", &version));
+            // The new file may bring a new icon, as 0.2.11 brought the first one: the shell, and
+            // taskbars that ask it, take it afresh instead of the one they kept for the path.
+            if let Ok(exe) = std::env::current_exe() {
+                let path = wide(&exe.to_string_lossy());
+                SHChangeNotify(SHCNE_UPDATEITEM as i32, SHCNF_PATHW, path.as_ptr().cast(), null());
+            }
         }
         update::start(window);
 

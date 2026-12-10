@@ -625,7 +625,7 @@ fn create_window(recorded: &Recorded) -> io::Result<HWND> {
                 hCursor: LoadCursorW(null_mut(), IDC_ARROW),
                 hbrBackground: CreateSolidBrush(BACKGROUND),
                 lpszClassName: CLASS,
-                ..Default::default()
+                ..super::tray::with_icons()
             };
             if RegisterClassExW(&class) == 0 {
                 return Err(last_error());

@@ -613,7 +613,7 @@ fn register() {
             hInstance: unsafe { GetModuleHandleW(null()) },
             hCursor: unsafe { LoadCursorW(null_mut(), IDC_ARROW) },
             lpszClassName: class,
-            ..Default::default()
+            ..super::tray::with_icons()
         };
         unsafe { RegisterClassExW(&class) };
     }

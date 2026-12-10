@@ -292,7 +292,7 @@ pub fn create(instance: HINSTANCE) -> io::Result<()> {
             lpfnWndProc: Some(window_proc),
             hInstance: instance,
             lpszClassName: CLASS,
-            ..Default::default()
+            ..super::tray::with_icons()
         };
         if RegisterClassExW(&class) == 0 {
             return Err(last_error());

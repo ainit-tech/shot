@@ -31,3 +31,4 @@ With the maker's name in it, the name belongs to this program alone and says who
 - The program calls itself ainitShot: in the titles of its windows, in the hint of the icon in the notification area and in its messages.
 - Its folders are `%APPDATA%\ainitShot` for the settings and `%LOCALAPPDATA%\ainitShot` for the profile of the Google window; its entry among the programs that start with Windows is `ainitShot`.
 - The Rust package and the program's file are `ainitshot` and `ainitshot.exe`, in small letters, as Rust names packages.
+- The program's file carries its icon, which Explorer and taskbars take from it; every window of the program has it too, drawn at the scale of its monitor, and so do the classes of its windows. Until 0.2.11 the file had none, and the user's taskbar, which takes a window's icon from the file of its program, showed Windows' empty window for the windows of Google.
