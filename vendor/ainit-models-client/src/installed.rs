@@ -6,6 +6,7 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+#[cfg(feature = "fake")]
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -123,6 +124,7 @@ pub(crate) enum Watch {
     /// The folder of the trial file: a file in it was written.
     Folder(Change),
     /// The fake model program's own event.
+    #[cfg(feature = "fake")]
     Event(Arc<Event>),
     Nothing,
 }
@@ -183,6 +185,7 @@ impl Watch {
         match self {
             Watch::Registry { event, .. } => Some(event.raw()),
             Watch::Folder(change) => Some(change.0),
+            #[cfg(feature = "fake")]
             Watch::Event(event) => Some(event.raw()),
             Watch::Nothing => None,
         }
@@ -214,7 +217,9 @@ impl Watch {
                 // SAFETY: the handle is a change notification while this lives.
                 unsafe { FindNextChangeNotification(change.0) }.map_err(os_error)?;
             }
-            Watch::Event(_) | Watch::Nothing => {}
+            #[cfg(feature = "fake")]
+            Watch::Event(_) => {}
+            Watch::Nothing => {}
         }
         Ok(())
     }

@@ -16,7 +16,7 @@ edition = "2024"
 [dependencies]
 # The client of ainit Models, the program that runs the models of all our programs: the model of
 # blocks and OpenAI Privacy Filter run there, and the program asks it for their tasks. A copy of
-# client/ of ainit-tech/models at its commit b106fd4, under MIT.
+# client/ of ainit-tech/models at its commit ea9132c, under MIT.
 ainit-models-client = { path = "vendor/ainit-models-client" }
 # Checks the signature of the description of the latest release (decision 13).
 minisign-verify = "0.3.0"
