@@ -720,7 +720,7 @@ input[type="range"]:hover::-webkit-slider-thumb { background: radial-gradient(ci
           <div class="model-line"><span id="filter-state"></span><button class="btn quiet" id="filter-pause"></button></div>
           <div class="model-line" id="filter-place"><span class="segmented" id="filter-device" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-device="auto" data-t="modelAuto"></button><button role="radio" data-device="card" data-t="onGraphicsCard"></button><button role="radio" data-device="processor" data-t="onProcessor"></button></span><span id="filter-device-state"></span></div>
           <div class="model-line"><span><span class="find" data-t="keepLoaded"></span><span class="sub find" data-t="keepLoadedDesc"></span></span><button class="switch" id="filter-keep" role="switch" data-t-aria="keepLoaded"><span class="state"></span><span class="track"></span></button></div>
-          <div class="model-line"><span><span class="find" data-t="holdInGames"></span><span class="sub find" data-t="holdInGamesDesc"></span></span><button class="switch" id="filter-games" role="switch" data-t-aria="holdInGames"><span class="state"></span><span class="track"></span></button></div>
+          <div class="model-line" id="filter-games-line"><span><span class="find" data-t="holdInGames"></span><span class="sub find" data-t="holdInGamesDesc"></span></span><button class="switch" id="filter-games" role="switch" data-t-aria="holdInGames"><span class="state"></span><span class="track"></span></button></div>
           <div class="model-line hidden" id="filter-others"></div>
         </div>
       </div>
@@ -732,7 +732,7 @@ input[type="range"]:hover::-webkit-slider-thumb { background: radial-gradient(ci
           <div class="model-line"><span id="blocks-state"></span><button class="btn quiet" id="blocks-pause"></button></div>
           <div class="model-line" id="blocks-place"><span class="segmented" id="blocks-device" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-device="auto" data-t="modelAuto"></button><button role="radio" data-device="card" data-t="onGraphicsCard"></button><button role="radio" data-device="processor" data-t="onProcessor"></button></span><span id="blocks-device-state"></span></div>
           <div class="model-line"><span><span class="find" data-t="keepLoaded"></span><span class="sub find" data-t="keepLoadedDesc"></span></span><button class="switch" id="blocks-keep" role="switch" data-t-aria="keepLoaded"><span class="state"></span><span class="track"></span></button></div>
-          <div class="model-line"><span><span class="find" data-t="holdInGames"></span><span class="sub find" data-t="holdInGamesDesc"></span></span><button class="switch" id="blocks-games" role="switch" data-t-aria="holdInGames"><span class="state"></span><span class="track"></span></button></div>
+          <div class="model-line" id="blocks-games-line"><span><span class="find" data-t="holdInGames"></span><span class="sub find" data-t="holdInGamesDesc"></span></span><button class="switch" id="blocks-games" role="switch" data-t-aria="holdInGames"><span class="state"></span><span class="track"></span></button></div>
           <div class="model-line hidden" id="blocks-others"></div>
         </div>
       </div>
@@ -1719,8 +1719,11 @@ function renderModel(name, model, wanted, kept, programs) {
     says = t(waiting[files.reason] || "modelWaiting", sizes);
   } else if (files.state === "absent") {
     says = t("modelOff", sizes);
+  } else if (hold.state === "waiting" && fact.reason === "update_needed") {
+    // No model yet: an older ainit Models doesn't know the task.
+    says = t("modelUpdateNeeded");
   }
-  const known = !!model.id && wanted;
+  const known = wanted && (!!model.id || !!says);
   $(`#${name}-state`).textContent = known ? says : "";
   const coming = known && ["waiting", "downloading", "paused", "adopting"].includes(files.state);
   $(`#${name}-meter`).classList.toggle("hidden", !coming);
@@ -1730,8 +1733,11 @@ function renderModel(name, model, wanted, kept, programs) {
   pause.textContent = t(files.state === "paused" ? "resume" : "pause");
   if (model.name) $(`#${name}-name`).textContent = model.name;
   $(`#${name}-version`).textContent = model.version || "";
-  // A feature that is off, or a model ainit Models doesn't show, has nothing to set.
+  // A feature that is off, or a model ainit Models doesn't show, has nothing to set; the device
+  // and the games are settings of the model, there once ainit Models names it.
   $(`#${name}-body`).classList.toggle("hidden", !known);
+  $(`#${name}-place`).classList.toggle("hidden", !model.id);
+  $(`#${name}-games-line`).classList.toggle("hidden", !model.id);
   for (const button of $$(`#${name}-device [data-device]`)) {
     button.setAttribute("aria-checked", String(button.dataset.device === (model.device || "auto")));
   }

@@ -27,9 +27,9 @@ use windows::Win32::Storage::FileSystem::{
 };
 use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 use windows::Win32::System::Pipes::{
-    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeServerProcessId,
-    PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES,
-    PIPE_WAIT, WaitNamedPipeW,
+    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId,
+    GetNamedPipeServerProcessId, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
+    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT, WaitNamedPipeW,
 };
 use windows::Win32::System::Threading::{
     GetCurrentProcessId, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -46,6 +46,25 @@ pub fn name(trial: bool) -> io::Result<String> {
         r"\\.\pipe\ainit.models.{trial}{}",
         win::user_sid()?
     ))
+}
+
+/// The mutex of the model program that serves a pipe: `Local\ainit.models` and
+/// `Local\ainit.models.trial` for the pipes of their names. A pipe named by `AINIT_MODELS_PIPE`
+/// has a mutex of its own name, so that tests run model programs side by side.
+pub fn mutex_of(pipe: &str, trial: bool) -> String {
+    let named = env_pipe().is_some_and(|named| named == pipe);
+    match pipe.rsplit('\\').next() {
+        Some(leaf) if named && !leaf.is_empty() => format!(r"Local\{leaf}"),
+        _ if trial => r"Local\ainit.models.trial".into(),
+        _ => r"Local\ainit.models".into(),
+    }
+}
+
+/// The pipe `AINIT_MODELS_PIPE` names, if it names one.
+pub fn env_pipe() -> Option<String> {
+    std::env::var("AINIT_MODELS_PIPE")
+        .ok()
+        .filter(|pipe| !pipe.is_empty())
 }
 
 /// Who a client expects at the other end of the pipe.
@@ -106,7 +125,14 @@ impl Pipe {
                 Err(error) => error,
             };
             match error.raw_os_error() {
-                Some(code) if code == ERROR_FILE_NOT_FOUND.0 as i32 => return Ok(None),
+                // Not found, or an instance its server is closing as it ends: nobody serves it.
+                Some(code)
+                    if code == ERROR_FILE_NOT_FOUND.0 as i32
+                        || code == ERROR_PIPE_NOT_CONNECTED.0 as i32
+                        || code == ERROR_NO_DATA.0 as i32 =>
+                {
+                    return Ok(None);
+                }
                 // Each instance serves a client: the server makes the next one. Wait for it, or
                 // for a second, and look again; a gone server makes the name not found.
                 Some(code) if code == ERROR_PIPE_BUSY.0 as i32 => {
@@ -158,6 +184,15 @@ impl Pipe {
                 Ok(())
             }
         }
+    }
+
+    /// The process at the client's end, for the server: whose program connected.
+    pub fn client_process(&self) -> io::Result<u32> {
+        let mut process_id = 0;
+        // SAFETY: the handle is the server's end of a pipe while this lives.
+        unsafe { GetNamedPipeClientProcessId(self.handle.raw(), &mut process_id) }
+            .map_err(os_error)?;
+        Ok(process_id)
     }
 
     /// Reads what has come, at most the buffer; 0 once the other end has closed.
