@@ -23,6 +23,14 @@ rustup toolchain install "$toolchain" --profile minimal --target x86_64-pc-windo
 cargo "+$toolchain" xwin build --release --locked --target x86_64-pc-windows-msvc -p ainitshot
 exe="${CARGO_TARGET_DIR:-target}/x86_64-pc-windows-msvc/release/ainitshot.exe"
 
+# The program has the C runtime inside (.cargo/config.toml): a clean Windows has none of its own, and
+# the installer brings none. The versions up to 0.2.11 needed VCRUNTIME140.dll and didn't start there.
+imports=$(llvm-readobj --coff-imports "$exe")
+if printf '%s\n' "$imports" | grep -iE '^ *Name: (vcruntime|msvcp|concrt)'; then
+  echo "$exe needs libraries that a clean Windows doesn't have: see +crt-static in .cargo/config.toml." >&2
+  exit 1
+fi
+
 # Inno Setup under Wine, the same version every time: its installer is checked before it runs, and
 # it installs itself only once into the Wine of the build. jrsoftware publishes no checksums; this
 # file's Authenticode signature was checked on Windows on 2026-10-25: Valid, signed by Pyrsys B.V.
