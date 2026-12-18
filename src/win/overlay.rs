@@ -356,6 +356,8 @@ pub fn open() {
         Some((overlay.window, place))
     });
     let Some((window, place)) = opened else { return };
+    // A model not kept loaded all the time is held while the screen is frozen.
+    models::frozen(true);
     input_method(window, false);
     unsafe {
         // Shown hidden from view and painted first, so that the screen doesn't flash.
@@ -1437,6 +1439,7 @@ impl Overlay {
     /// Hides the overlay and lets the frozen screen go; a question asked aloud is given up.
     fn close(&mut self) {
         let Some(session) = self.session.take() else { return };
+        models::frozen(false);
         if session.listening.is_some() {
             browser::abort_listening();
         }
@@ -1528,7 +1531,7 @@ impl Session {
         let picture = self.screen.image.crop(window);
         let (frozen, target) = (self.frozen, self.overlay as isize);
         thread::spawn(move || {
-            let Some(tree) = models::blocks(&picture, scale) else { return };
+            let Some(tree) = models::blocks(picture, scale) else { return };
             let found = Box::into_raw(Box::new(FoundBlocks { frozen, window, tree }));
             if unsafe { PostMessageW(target as HWND, WM_BLOCKS, 0, found as isize) } == 0 {
                 drop(unsafe { Box::from_raw(found) });

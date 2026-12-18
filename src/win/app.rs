@@ -128,12 +128,8 @@ pub fn save_settings(new: Settings) -> Result<(), String> {
     {
         notify(tr("Starting with Windows hasn't changed"), &problem);
     }
-    if (new.privacy_filter, new.blocks_model) != (old.privacy_filter, old.blocks_model) {
-        models::want(new.privacy_filter, new.blocks_model);
-    }
-    let cards = |settings: &Settings| (settings.privacy_filter_on_graphics_card, settings.blocks_on_graphics_card);
-    if cards(&new) != cards(&old) {
-        models::prefer(new.privacy_filter_on_graphics_card, new.blocks_on_graphics_card);
+    if models_of(&new) != models_of(&old) {
+        models::settings_changed(&new);
     }
     let now = modified(&path);
     change_state(|state| {
@@ -215,6 +211,23 @@ fn account_known(signed_in: bool) {
     change_state(|state| state.signed_in = Some(signed_in));
     preferences::account(signed_in);
     guide::account(signed_in);
+}
+
+/// What the settings want of the models: the features and whether each model stays loaded.
+fn models_of(settings: &Settings) -> [bool; 4] {
+    [settings.privacy_filter, settings.blocks_model, settings.keep_privacy_filter_loaded, settings.keep_blocks_model_loaded]
+}
+
+/// The devices the settings of ainitShot 0.2.11 chose for the models have gone over to ainit
+/// Models: the settings file leaves them out from now on.
+pub fn models_carried() {
+    let settings = settings();
+    if settings.privacy_filter_on_graphics_card.is_none() && settings.blocks_on_graphics_card.is_none() {
+        return;
+    }
+    if let Err(problem) = save_settings(settings.carried()) {
+        eprintln!("The settings file keeps the devices of the models: {problem}");
+    }
 }
 
 /// The settings file.
@@ -367,8 +380,7 @@ pub fn run() -> io::Result<()> {
             notify(settings_mistake(), &format!("{problem} {meanwhile}"));
         }
         let settings = settings();
-        models::start(window, settings.privacy_filter, settings.blocks_model);
-        models::prefer(settings.privacy_filter_on_graphics_card, settings.blocks_on_graphics_card);
+        models::start(window, &settings);
         match register(window, &settings.hotkey) {
             Ok(hotkey) => change_state(|state| state.hotkey = Some(hotkey)),
             // On the first start the choice of the keys says it, and offers others.
@@ -414,7 +426,6 @@ pub fn run() -> io::Result<()> {
         }
     }
     ENDED.store(true, Ordering::Release);
-    models::end();
     Ok(())
 }
 
@@ -530,12 +541,8 @@ fn apply(new: Settings) {
     {
         notify(tr("Starting with Windows hasn't changed"), &problem);
     }
-    if (new.privacy_filter, new.blocks_model) != (old.privacy_filter, old.blocks_model) {
-        models::want(new.privacy_filter, new.blocks_model);
-    }
-    let cards = |settings: &Settings| (settings.privacy_filter_on_graphics_card, settings.blocks_on_graphics_card);
-    if cards(&new) != cards(&old) {
-        models::prefer(new.privacy_filter_on_graphics_card, new.blocks_on_graphics_card);
+    if models_of(&new) != models_of(&old) {
+        models::settings_changed(&new);
     }
     change_state(|state| {
         state.settings = Rc::new(new);

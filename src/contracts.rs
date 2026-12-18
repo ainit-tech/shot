@@ -1,26 +1,25 @@
-//! The contracts of quality of the program's models: the examples in contracts/ by which the
-//! program of models admits a model to a task of ainitShot, and the rule a model passes them by.
-//! The tests here run a model of the program on a contract's examples, as the program of models
-//! will, and keep its answers in the form of that program's answer, for `tools/contract.py` to
-//! judge; on the same answers the admission of the program of models comes to the same figures.
-//! They need the models downloaded, so they are ignored:
+//! The contracts of quality of the program's models: the examples in contracts/ by which ainit
+//! Models admits a model to a task of ainitShot, and the rule a model passes them by. The tests
+//! here call a trial ainit Models with a contract's examples, as the program calls it, and keep
+//! its answers for `tools/contract.py` to judge; the admission of ainit Models comes to the same
+//! figures on the same answers. They need a trial ainit Models, never the installed one, whose
+//! models are the user's, so they are ignored:
 //!
-//! `cargo test -p ainitshot contracts -- --ignored --nocapture --test-threads 1`
+//! `AINIT_MODELS_EXE=<models.exe> cargo test -p ainitshot contracts -- --ignored --nocapture --test-threads 1`
 //!
-//! `CONTRACT_DEVICE=card` runs a model on the graphics card, `AINITSHOT_MODELS` names a folder of
-//! models other than the program's, `BLOCKS_MODEL` the folder of a version of the model of blocks.
+//! `CONTRACT_MODEL` names the model to call, such as `ainitshot-blocks@0.10-alpha`, in place of
+//! the one ainit Models chooses among those the contract admits, and `CONTRACT_DEVICE`, `card` or
+//! `processor`, where it runs.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use ainit_models_client::tasks::{FindBlocks, FindPrivate};
+use ainit_models_client::{Mode, Models, Placement, Program, Settings, Want};
 use serde_json::{Value, json};
 
-use crate::finder::Finder;
 use crate::image::Image;
-use crate::mask::Kind;
-use crate::privacy::Filter;
-use crate::runtime::Device;
 use crate::update::Hash;
 
 /// A contract of contracts/: where it lies, what its contract.toml says, and its examples.
@@ -76,46 +75,31 @@ impl Contract {
     }
 }
 
-/// The folder of the models: the program's, or the one `AINITSHOT_MODELS` names.
-fn models() -> PathBuf {
-    std::env::var_os("AINITSHOT_MODELS").map(PathBuf::from).unwrap_or_else(|| {
-        PathBuf::from(std::env::var_os("LOCALAPPDATA").expect("LOCALAPPDATA")).join("ainitShot").join("models")
-    })
+/// The trial ainit Models that `AINIT_MODELS_EXE` names.
+fn models() -> Models {
+    let trial = std::env::var_os("AINIT_MODELS_EXE").is_some_and(|exe| !exe.is_empty());
+    assert!(trial, "AINIT_MODELS_EXE names the models.exe of a trial ainit Models");
+    Models::connect(Program::new("ainitShot", "ainitShot", env!("CARGO_PKG_VERSION")), Mode::Trial)
 }
 
-fn runtime(models: &Path) -> PathBuf {
-    models.join("onnxruntime-1.31.0").join("onnxruntime.dll")
-}
-
-/// The provider of WebGPU, if the test runs on the graphics card.
-fn card(models: &Path) -> Option<PathBuf> {
-    let wanted = std::env::var("CONTRACT_DEVICE").is_ok_and(|device| device == "card");
-    wanted.then(|| models.join("webgpu-0.5.0").join("onnxruntime_providers_webgpu.dll"))
-}
-
-/// The device as the answers of the program of models name it. A model the card couldn't run
-/// fails the test that wanted the card.
-fn device(device: Device) -> &'static str {
-    match device {
-        Device::Card => "card",
-        Device::Processor => "processor",
-        Device::CardFailed => panic!("the graphics card couldn't run the model"),
+/// What the test wants of ainit Models: the model `CONTRACT_MODEL` names, on the device of
+/// `CONTRACT_DEVICE`, or any the contract admits.
+fn wanted(models: &Models, task: &str, contract: &str) -> Option<String> {
+    let model = std::env::var("CONTRACT_MODEL").ok().filter(|model| !model.is_empty());
+    let want = match &model {
+        Some(model) => Want::model(task, model),
+        None => Want::contract(task, contract),
+    };
+    models.wants(&[want]).wait().unwrap();
+    let device = match std::env::var("CONTRACT_DEVICE").as_deref() {
+        Ok("card") => Some(Placement::Card),
+        Ok("processor") => Some(Placement::Processor),
+        _ => None,
+    };
+    if let (Some(model), Some(device)) = (&model, device) {
+        models.settings(Settings::model(model).device(device)).wait().unwrap();
     }
-}
-
-/// The kinds of private data as the task `find_private/1` names them.
-fn kind(kind: Kind) -> &'static str {
-    match kind {
-        Kind::Account => "account",
-        Kind::Address => "address",
-        Kind::Date => "date",
-        Kind::Email => "email",
-        Kind::Person => "person",
-        Kind::Phone => "phone",
-        Kind::Url => "url",
-        Kind::Secret => "secret",
-        Kind::Ip => panic!("the model has no kind of IP addresses: the rules find them"),
-    }
+    model
 }
 
 #[test]
@@ -123,32 +107,24 @@ fn kind(kind: Kind) -> &'static str {
 fn the_model_of_blocks_answers_its_contract() {
     let contract = Contract::read("shot.blocks", 1);
     let models = models();
-    let folder = std::env::var_os("BLOCKS_MODEL").map_or_else(|| models.join("blocks-0.10-alpha"), PathBuf::from);
-    let description: Value = serde_json::from_slice(&fs::read(folder.join("model.json")).unwrap()).unwrap();
-    let model = format!("ainitshot-blocks@{}", description["version"].as_str().unwrap());
-    let started = Instant::now();
-    let mut finder = Finder::load(&runtime(&models), &folder, card(&models).as_deref()).unwrap();
-    let on = device(finder.device());
-    println!("{model} loaded on the {on} in {:.2?}", started.elapsed());
+    let model = wanted(&models, "find_blocks/1", "shot.blocks/1");
     let mut answers = Vec::new();
     for example in &contract.examples {
         let input = &example["input"];
         let picture = Image::from_png(&contract.file(example, input["picture"].as_str().unwrap())).unwrap();
         assert_eq!(json!([picture.width, picture.height]), json!([input["width"], input["height"]]), "{}", example["id"]);
+        let find = FindBlocks::new(picture.width, picture.height, input["scale"].as_f64().unwrap(), picture.pixels);
+        let find = match &model {
+            Some(model) => find.model(model),
+            None => find.contract("shot.blocks/1"),
+        };
         let started = Instant::now();
-        let given = finder.answer(&picture, input["scale"].as_f64().unwrap() as f32).unwrap();
-        let ran = started.elapsed().as_millis() as u64;
-        let blocks: Vec<Value> = given
-            .iter()
-            .map(|block| {
-                let rect = block.rect;
-                json!({"rect": [rect.left, rect.top, rect.width(), rect.height()], "parent": block.parent, "score": block.score, "over": block.over})
-            })
-            .collect();
-        println!("{:>52}: {:>3} blocks in {ran} ms", example["id"].as_str().unwrap(), blocks.len());
-        answers.push(json!({"id": example["id"], "blocks": blocks, "model": model, "device": on, "ran_ms": ran}));
+        let found = models.find_blocks(find).wait().unwrap();
+        println!("{:>52}: {:>3} blocks in {} ms ({:.2?} with the pipe)", example["id"].as_str().unwrap(), found.blocks.len(), found.ran.ran_ms, started.elapsed());
+        answers.push(json!({"id": example["id"], "blocks": found.blocks, "model": found.ran.model, "device": found.ran.device, "ran_ms": found.ran.ran_ms}));
     }
-    println!("answers kept in {}", contract.keep(&answers, on).display());
+    let device = answers.first().map_or("processor", |answer| answer["device"].as_str().unwrap_or("processor")).to_string();
+    println!("answers kept in {}", contract.keep(&answers, &device).display());
 }
 
 #[test]
@@ -156,23 +132,21 @@ fn the_model_of_blocks_answers_its_contract() {
 fn the_privacy_filter_answers_its_contract() {
     let contract = Contract::read("shot.privacy", 1);
     let models = models();
-    let started = Instant::now();
-    let mut filter = Filter::load(&runtime(&models), &models.join("privacy-filter"), card(&models).as_deref()).unwrap();
-    let on = device(filter.device());
-    println!("the filter loaded on the {on} in {:.2?}", started.elapsed());
+    let model = wanted(&models, "find_private/1", "shot.privacy/1");
     let mut answers = Vec::new();
     for example in &contract.examples {
         let text = example["input"]["text"].as_str().unwrap();
-        let started = Instant::now();
-        let found = filter.find(text).unwrap();
-        let ran = started.elapsed().as_millis() as u64;
-        println!("{} ({ran} ms)", example["id"].as_str().unwrap());
-        for piece in &found {
-            println!("    {:>8}: {:?}", kind(piece.kind), &text[piece.range.clone()]);
+        let find = match &model {
+            Some(model) => FindPrivate::new(text).model(model),
+            None => FindPrivate::new(text).contract("shot.privacy/1"),
+        };
+        let found = models.find_private(find).wait().unwrap();
+        println!("{} ({} ms)", example["id"].as_str().unwrap(), found.ran.ran_ms);
+        for piece in &found.found {
+            println!("    {:>8}: {:?}", format!("{:?}", piece.kind).to_lowercase(), &text[piece.start..piece.end]);
         }
-        let found: Vec<Value> =
-            found.iter().map(|piece| json!({"start": piece.range.start, "end": piece.range.end, "kind": kind(piece.kind)})).collect();
-        answers.push(json!({"id": example["id"], "found": found, "model": "openai-privacy-filter@7ffa9a0", "device": on, "ran_ms": ran}));
+        answers.push(json!({"id": example["id"], "found": found.found, "model": found.ran.model, "device": found.ran.device, "ran_ms": found.ran.ran_ms}));
     }
-    println!("answers kept in {}", contract.keep(&answers, on).display());
+    let device = answers.first().map_or("processor", |answer| answer["device"].as_str().unwrap_or("processor")).to_string();
+    println!("answers kept in {}", contract.keep(&answers, &device).display());
 }

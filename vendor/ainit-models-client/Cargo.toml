@@ -1,0 +1,30 @@
+[package]
+name = "ainit-models-client"
+version = "0.1.0"
+description = "How a program of ainit talks to ainit Models, the program that keeps the models of them all"
+# The client is open to every program, its source closed or not: the program itself is under the GPL.
+license = "MIT"
+repository = "https://sourcecraft.dev/ainit-tech/models"
+# Written out rather than taken from the workspace: programs keep a copy in their own workspaces.
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[dependencies]
+futures-core = "0.3"
+minisign-verify = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+# The same major version as Taskbar, ainitShot and the agent: one copy of it in each.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+] }

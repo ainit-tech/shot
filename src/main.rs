@@ -17,16 +17,13 @@ mod color;
 #[cfg(test)]
 mod contracts;
 mod draw;
-mod finder;
 mod geometry;
 mod gif;
 mod icons;
 mod image;
 mod magic;
 mod mask;
-mod privacy;
 mod query;
-mod runtime;
 mod selection;
 mod settings;
 mod site;

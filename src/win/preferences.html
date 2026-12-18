@@ -237,6 +237,9 @@ body.searching .hero, body.searching .group-title { display: none; }
 .meter .fill { height: 100%; width: 0; border-radius: 2px; background: var(--accent); transition: width 0.3s ease; }
 .model-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; color: var(--muted); font-size: 12.5px; }
 .model-line .segmented { flex: none; }
+.model-line .switch { flex: none; }
+.model-line .find:not(.sub) { color: var(--text); font-size: 13px; }
+.model-line .sub { display: block; margin-top: 1px; }
 .row .label .version { margin-inline-start: 4px; color: var(--faint); font-size: 12px; }
 /* Controls. */
 .btn {
@@ -702,24 +705,42 @@ input[type="range"]:hover::-webkit-slider-thumb { background: radial-gradient(ci
   <section id="models">
     <h1 data-t="models"></h1>
     <p class="intro" data-t="modelsIntro"></p>
-    <div class="rows">
+    <div class="rows group hidden" id="models-missing">
+      <div class="row item" data-k="kModels">
+        <div><div class="label find" data-t="modelsMissing"></div><div class="desc" id="models-missing-desc"></div></div>
+        <div class="control"><button class="btn accent" id="models-install" data-t="installModels"></button></div>
+      </div>
+    </div>
+    <div class="rows group">
       <div class="row wide item" data-k="kModels">
-        <div><div class="label find">OpenAI Privacy Filter <span class="version" id="filter-version"></span></div><div class="desc find" data-t="privacyFilterDesc"></div></div>
+        <div><div class="label find"><span id="filter-name">OpenAI Privacy Filter</span> <span class="version" id="filter-version"></span></div><div class="desc find" data-t="privacyFilterDesc"></div></div>
         <div class="control"><button class="switch" id="privacy-filter" role="switch" aria-label="OpenAI Privacy Filter"><span class="state"></span><span class="track"></span></button></div>
-        <div class="body model">
+        <div class="body model" id="filter-body">
           <div class="meter" id="filter-meter"><div class="fill" id="filter-fill"></div></div>
           <div class="model-line"><span id="filter-state"></span><button class="btn quiet" id="filter-pause"></button></div>
-          <div class="model-line" id="filter-place"><span class="segmented" id="filter-card" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-card="true" data-t="onGraphicsCard"></button><button role="radio" data-card="false" data-t="onProcessor"></button></span><span id="filter-card-state"></span></div>
+          <div class="model-line" id="filter-place"><span class="segmented" id="filter-device" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-device="auto" data-t="modelAuto"></button><button role="radio" data-device="card" data-t="onGraphicsCard"></button><button role="radio" data-device="processor" data-t="onProcessor"></button></span><span id="filter-device-state"></span></div>
+          <div class="model-line"><span><span class="find" data-t="keepLoaded"></span><span class="sub find" data-t="keepLoadedDesc"></span></span><button class="switch" id="filter-keep" role="switch" data-t-aria="keepLoaded"><span class="state"></span><span class="track"></span></button></div>
+          <div class="model-line"><span><span class="find" data-t="holdInGames"></span><span class="sub find" data-t="holdInGamesDesc"></span></span><button class="switch" id="filter-games" role="switch" data-t-aria="holdInGames"><span class="state"></span><span class="track"></span></button></div>
+          <div class="model-line hidden" id="filter-others"></div>
         </div>
       </div>
       <div class="row wide item" id="blocks-model" data-k="kBlocksModel">
-        <div><div class="label find">ainitShot Blocks <span class="version" id="blocks-version"></span></div><div class="desc find" data-t="blocksModelDesc"></div></div>
+        <div><div class="label find"><span id="blocks-name">ainitShot Blocks</span> <span class="version" id="blocks-version"></span></div><div class="desc find" data-t="blocksModelDesc"></div></div>
         <div class="control"><button class="switch" id="blocks-switch" role="switch" aria-label="ainitShot Blocks"><span class="state"></span><span class="track"></span></button></div>
-        <div class="body model">
+        <div class="body model" id="blocks-body">
           <div class="meter" id="blocks-meter"><div class="fill" id="blocks-fill"></div></div>
           <div class="model-line"><span id="blocks-state"></span><button class="btn quiet" id="blocks-pause"></button></div>
-          <div class="model-line" id="blocks-place"><span class="segmented" id="blocks-card" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-card="true" data-t="onGraphicsCard"></button><button role="radio" data-card="false" data-t="onProcessor"></button></span><span id="blocks-card-state"></span></div>
+          <div class="model-line" id="blocks-place"><span class="segmented" id="blocks-device" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-device="auto" data-t="modelAuto"></button><button role="radio" data-device="card" data-t="onGraphicsCard"></button><button role="radio" data-device="processor" data-t="onProcessor"></button></span><span id="blocks-device-state"></span></div>
+          <div class="model-line"><span><span class="find" data-t="keepLoaded"></span><span class="sub find" data-t="keepLoadedDesc"></span></span><button class="switch" id="blocks-keep" role="switch" data-t-aria="keepLoaded"><span class="state"></span><span class="track"></span></button></div>
+          <div class="model-line"><span><span class="find" data-t="holdInGames"></span><span class="sub find" data-t="holdInGamesDesc"></span></span><button class="switch" id="blocks-games" role="switch" data-t-aria="holdInGames"><span class="state"></span><span class="track"></span></button></div>
+          <div class="model-line hidden" id="blocks-others"></div>
         </div>
+      </div>
+    </div>
+    <div class="rows group hidden" id="models-general">
+      <div class="row item" data-k="kModels">
+        <div><div class="label find" id="models-program"></div><div class="desc" id="models-store"></div></div>
+        <div class="control"><button class="btn" id="models-move" data-t="moveStore"></button></div>
       </div>
     </div>
   </section>
@@ -911,7 +932,12 @@ const TEXT = {
   addButton: "Add a button",
   resetButtons: "Bring back the standard buttons",
   models: "Models",
-  modelsIntro: "Some features find more with a model. The program downloads it by itself, in the background, and works without it meanwhile; a model runs on the computer, without the internet.",
+  modelsIntro: "Some features find more with a model. The models run on the computer, without the internet, in ainit Models, our program that keeps them for all our programs: it downloads them in the background, and ainitShot works without them meanwhile.",
+  modelsMissing: "ainit Models isn't installed",
+  modelsMissingDesc: "The models of the features run in it. It comes with ainitShot, and here it can be installed again.",
+  installModels: "Install",
+  modelsInstalling: "Installing ainit Models · {percent}%",
+  modelsInstallFailed: "ainit Models wasn't installed: try again later.",
   listeningSound: "Sound when the microphone listens",
   listeningSoundDesc: "A short sound as the microphone begins to listen to a question asked aloud: speak after it.",
   privacyFilterDesc: "With it masking finds names, addresses, dates and links too, not only keys, passwords, cards, e-mail and phones. Off removes it from the computer.",
@@ -920,15 +946,30 @@ const TEXT = {
   modelDownloading: "{percent}% · {done} of {total} MB · {speed} MB/s",
   modelPaused: "Paused · {done} of {total} MB",
   modelReady: "Downloaded · {size} MB",
-  modelOffline: "No connection: trying again in two minutes · {done} of {total} MB",
-  modelServer: "The server answered with an error: trying again in two minutes",
-  modelDamaged: "A file came damaged: it is downloaded again in two minutes",
-  modelDisk: "The model couldn't be saved: is there room on the disk? Trying again in two minutes",
+  modelOffline: "No connection: the download goes on once there is one · {done} of {total} MB",
+  modelServer: "The server answered with an error: the download is tried again later",
+  modelDamaged: "A file came damaged: it is downloaded again",
+  modelDisk: "The model couldn't be saved: is there room on the disk?",
+  modelAdopting: "Taking over the files downloaded before · {size} MB",
+  modelUpdateNeeded: "ainit Models needs an update for it: it updates itself",
+  modelLoading: "Loading into memory…",
+  modelOnCard: "Loaded on the graphics card",
+  modelOnProcessor: "Loaded on the processor",
+  modelGame: "A game in full screen has the graphics card: the model comes back after it",
+  modelNoMemory: "Waits for free memory to load",
+  modelFailed: "It couldn't be loaded: it is tried again once something changes",
   blocksModelDesc: "Finds the blocks of a window: panels, lists, cards. On the frozen screen the block under the mouse lights up, and with Ctrl the whole window.",
-  modelBeside: "In the folder next to the program · {size} MB",
   modelRunsOn: "Where the model runs",
   onGraphicsCard: "On the graphics card",
   onProcessor: "On the processor",
+  modelAuto: "As is best",
+  keepLoaded: "Keep loaded all the time",
+  keepLoadedDesc: "Ready at once when the screen freezes; meanwhile it takes memory.",
+  holdInGames: "Keep on the graphics card in games",
+  holdInGamesDesc: "Otherwise a game in full screen gets the card, and the model comes back after it.",
+  modelAlsoFor: "Also used by {programs}",
+  modelsStore: "The models lie in {path}: {size} GB, {free} GB free on its disk.",
+  moveStore: "Move…",
   modelCardFailed: "The graphics card couldn't run it: the processor does",
   pause: "Pause",
   resume: "Resume",
@@ -941,7 +982,6 @@ const TEXT = {
   aboutComponents: "Open source components",
   componentsDesc: "Open source libraries in the program: {count}, each under its own license; a click on one shows it.",
   builtIn: "Built into the program",
-  downloadedModels: "Downloaded for masking",
   supportText: "ainitShot is free and has no ads. If it saves you time, you can support its development.",
   supportButton: "Support ainitShot",
   accountIntro: "The program's window is a browser of its own with its own sign-in to Google: AI Mode and the image search work in it under this account.",
@@ -1127,9 +1167,9 @@ function toSettings(draft) {
     autostart: draft.autostart,
     autoupdate: draft.autoupdate,
     privacy_filter: draft.privacy_filter,
-    privacy_filter_on_graphics_card: draft.privacy_filter_on_graphics_card,
+    keep_privacy_filter_loaded: draft.keep_privacy_filter_loaded,
     blocks_model: draft.blocks_model,
-    blocks_on_graphics_card: draft.blocks_on_graphics_card,
+    keep_blocks_model_loaded: draft.keep_blocks_model_loaded,
     listening_sound: draft.listening_sound,
     record_with_graphics_card: draft.record_with_graphics_card,
     frames_per_second: draft.frames_per_second,
@@ -1591,74 +1631,116 @@ for (const button of $$("#frames [data-frames]")) {
     changed();
   });
 }
-for (const name of ["filter", "blocks"]) {
+/** The features on models and the keys of their settings: whether each is on, and whether its
+ * model stays loaded all the time. */
+const features = [["filter", "privacy_filter", "keep_privacy_filter_loaded"], ["blocks", "blocks_model", "keep_blocks_model_loaded"]];
+for (const [name, , keep] of features) {
   $(`#${name}-pause`).addEventListener("click", () => {
     const model = state.models && state.models[name];
-    send({ type: "pauseModels", model: name, paused: !!model && model.state !== "paused" });
+    send({ type: "pauseModel", model: name, paused: !!model && !(model.files && model.files.state === "paused") });
+  });
+  for (const button of $$(`#${name}-device [data-device]`)) {
+    button.addEventListener("click", () => send({ type: "modelDevice", model: name, device: button.dataset.device }));
+  }
+  $(`#${name}-keep`).addEventListener("click", () => {
+    state.draft[keep] = !state.draft[keep];
+    renderSwitch(`${name}-keep`, state.draft[keep]);
+    changed();
+  });
+  $(`#${name}-games`).addEventListener("click", () => {
+    const model = state.models && state.models[name];
+    send({ type: "modelInGames", model: name, held: !(model && model.hold_in_games) });
   });
 }
+$("#models-install").addEventListener("click", () => send({ type: "installModels" }));
+$("#models-move").addEventListener("click", () => send({ type: "moveModels", folder: (state.models && state.models.store && state.models.store.path) || "" }));
 
-/** Where each model runs: on the graphics card, the default, or on the processor. A model wanted on
- * the card that the card couldn't run says so: the processor runs it. */
-const cards = [["filter", "privacy_filter_on_graphics_card"], ["blocks", "blocks_on_graphics_card"]];
-function renderCards() {
-  const ran = (state.models && state.models.ran) || {};
-  for (const [name, key] of cards) {
-    for (const button of $$(`#${name}-card [data-card]`)) {
-      button.setAttribute("aria-checked", String((button.dataset.card === "true") === state.draft[key]));
-    }
-    $(`#${name}-card-state`).textContent = state.draft[key] && ran[name] === "card_failed" ? t("modelCardFailed") : "";
-  }
-}
-for (const [name, key] of cards) {
-  for (const button of $$(`#${name}-card [data-card]`)) {
-    button.addEventListener("click", () => {
-      state.draft[key] = button.dataset.card === "true";
-      renderCards();
-      changed();
-    });
+/** A number in the language of the page. */
+function number(value, digits = 0) {
+  try {
+    return new Intl.NumberFormat(state.language, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
+  } catch {
+    return value.toFixed(digits);
   }
 }
 
-/** The models and their versions, and how the download of each goes: a line filled as far as it
- * has come while it is downloaded, what is going on, and the button that pauses it or goes on. A
- * model of blocks next to the program, as in a test build, says so once what runs it is there. */
+/** ainit Models and the features on its models. Without ainit Models the section says so and
+ * offers to install it; with it, each feature shows its model and how its files come, where it is
+ * loaded, where it runs, whether it stays loaded and stays on the card in games, and which other
+ * programs use it; and at the end where the models lie. */
 function renderModels() {
   const models = state.models;
   if (!models) return;
-  for (const name of ["filter", "blocks"]) renderModel(name, models[name]);
-  renderCards();
+  const install = models.install;
+  const missing = models.reach === "not_installed" || (!!install && install.state !== "installed");
+  $("#models-missing").classList.toggle("hidden", !missing);
+  const installing = !!install && !["failed", "installed"].includes(install.state);
+  $("#models-install").disabled = installing;
+  $("#models-missing-desc").textContent = !install ? t("modelsMissingDesc")
+    : install.state === "failed" ? t("modelsInstallFailed")
+    : install.state === "downloading" && install.total ? t("modelsInstalling", { percent: number(Math.min(99, Math.floor(install.done / install.total * 100))) })
+    : t("modelsInstalling", { percent: "…" });
+  for (const [name, wanted, keep] of features) renderModel(name, models[name] || {}, state.draft[wanted], state.draft[keep], models.programs || {});
+  const store = models.store;
+  $("#models-general").classList.toggle("hidden", !models.version);
+  $("#models-program").textContent = models.version ? `ainit Models ${models.version}` : "";
+  $("#models-store").textContent = store && store.path
+    ? t("modelsStore", { path: store.path, size: number((store.size || 0) / 1e9, 1), free: number((store.free || 0) / 1e9, 1) }) : "";
+  $("#models-move").classList.toggle("hidden", !(store && store.path));
 }
 
-function renderModel(name, model) {
-  if (!model) return;
-  const number = (value, digits = 0) => {
-    try {
-      return new Intl.NumberFormat(state.language, { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
-    } catch {
-      return value.toFixed(digits);
-    }
+function renderModel(name, model, wanted, kept, programs) {
+  const files = model.files || {};
+  const mb = bytes => number(Math.round((bytes || 0) / 1e6));
+  const share = files.total ? files.done / files.total : 0;
+  const sizes = { size: mb(model.size || files.total), done: mb(files.done), total: mb(files.total), need: mb(files.need) };
+  const waiting = {
+    offline: "modelOffline", server: "modelServer", damaged: "modelDamaged", disk_full: "modelDisk", disk: "modelDisk",
+    update_needed: "modelUpdateNeeded", paused: "modelPaused",
   };
-  const mb = bytes => number(Math.round(bytes / 1e6));
-  const share = model.total ? model.done / model.total : 0;
-  const sizes = { size: mb(model.total), done: mb(model.done), total: mb(model.total) };
-  const problems = { offline: "modelOffline", server: "modelServer", damaged: "modelDamaged", disk: "modelDisk" };
-  const says = {
-    off: () => t("modelOff", sizes),
-    waiting: () => t(problems[model.problem] || "modelWaiting", sizes),
-    downloading: () => t("modelDownloading", { ...sizes, percent: number(Math.min(99, Math.floor(share * 100))), speed: number(model.speed / 1e6, 1) }),
-    paused: () => t("modelPaused", sizes),
-    ready: () => model.beside ? t("modelBeside", { size: number(model.beside / 1e6, 1) }) : t("modelReady", sizes),
-  }[model.state];
-  $(`#${name}-state`).textContent = says ? says() : "";
-  const coming = ["waiting", "downloading", "paused"].includes(model.state);
+  const hold = model.hold || {};
+  const loaded = model.loaded || (hold.state === "ready" ? { device: hold.device } : null);
+  const fact = hold.fact || {};
+  let says = "";
+  if (files.state === "ready") {
+    says = loaded ? t(loaded.device === "card" ? "modelOnCard" : "modelOnProcessor")
+      : hold.state === "loading" ? t("modelLoading")
+      : hold.state === "failed" ? t("modelFailed")
+      : hold.state === "waiting" && fact.reason === "full_screen" ? t("modelGame")
+      : hold.state === "waiting" && ["no_memory", "no_vram"].includes(fact.reason) ? t("modelNoMemory")
+      : t("modelReady", sizes);
+  } else if (files.state === "downloading") {
+    says = t("modelDownloading", { ...sizes, percent: number(Math.min(99, Math.floor(share * 100))), speed: number((files.speed || 0) / 1e6, 1) });
+  } else if (files.state === "adopting") {
+    says = t("modelAdopting", sizes);
+  } else if (files.state === "paused") {
+    says = t("modelPaused", sizes);
+  } else if (files.state === "waiting") {
+    says = t(waiting[files.reason] || "modelWaiting", sizes);
+  } else if (files.state === "absent") {
+    says = t("modelOff", sizes);
+  }
+  const known = !!model.id && wanted;
+  $(`#${name}-state`).textContent = known ? says : "";
+  const coming = known && ["waiting", "downloading", "paused", "adopting"].includes(files.state);
   $(`#${name}-meter`).classList.toggle("hidden", !coming);
   $(`#${name}-fill`).style.width = `${(share * 100).toFixed(1)}%`;
   const pause = $(`#${name}-pause`);
-  pause.classList.toggle("hidden", !coming);
-  pause.textContent = t(model.state === "paused" ? "resume" : "pause");
+  pause.classList.toggle("hidden", !(known && ["waiting", "downloading", "paused"].includes(files.state)));
+  pause.textContent = t(files.state === "paused" ? "resume" : "pause");
+  if (model.name) $(`#${name}-name`).textContent = model.name;
   $(`#${name}-version`).textContent = model.version || "";
-  $(`#${name}-place`).classList.toggle("hidden", model.state === "off");
+  // A feature that is off, or a model ainit Models doesn't show, has nothing to set.
+  $(`#${name}-body`).classList.toggle("hidden", !known);
+  for (const button of $$(`#${name}-device [data-device]`)) {
+    button.setAttribute("aria-checked", String(button.dataset.device === (model.device || "auto")));
+  }
+  $(`#${name}-device-state`).textContent = model.card_failed && model.device !== "processor" ? t("modelCardFailed") : "";
+  renderSwitch(`${name}-keep`, kept);
+  renderSwitch(`${name}-games`, !!model.hold_in_games);
+  const others = (model.wanted_by || []).filter(id => id !== "ainitShot").map(id => (programs[id] && programs[id].name) || id);
+  $(`#${name}-others`).textContent = others.length ? t("modelAlsoFor", { programs: others.join(", ") }) : "";
+  $(`#${name}-others`).classList.toggle("hidden", !others.length);
 }
 
 // About: the program and its version, its updates, a way to support it, and its site, its source
@@ -1695,8 +1777,8 @@ $("#about-license").addEventListener("click", () => aboutPage("license"));
 $("#about-components").addEventListener("click", () => aboutPage("components"));
 $("#support").addEventListener("click", () => send({ type: "support" }));
 
-/** The components in two groups, those built into the program and those downloaded with the
- * model of masking, each opening the text of its license with a click. */
+/** The components built into the program, each opening the text of its license with a click. The
+ * models run in ainit Models, which shows theirs. */
 function renderComponents() {
   const licenses = state.licenses;
   const list = $("#components");
@@ -1705,7 +1787,7 @@ function renderComponents() {
     return list.replaceChildren();
   }
   $("#license-text").textContent = licenses.license;
-  const built = licenses.components.filter(c => !c.downloaded), downloaded = licenses.components.filter(c => c.downloaded);
+  const built = licenses.components;
   $("#components-desc").textContent = t("componentsDesc", { count: built.length });
   const row = component => {
     const text = h("pre", { class: "component-text hidden" });
@@ -1722,9 +1804,7 @@ function renderComponents() {
     }, h("span", { class: "name" }, component.name), h("span", { class: "version" }, component.version), h("span", { class: "license" }, component.license));
     return [button, text];
   };
-  list.replaceChildren(
-    h("div", { class: "group" }, t("builtIn")), ...built.flatMap(row),
-    h("div", { class: "group" }, t("downloadedModels")), ...downloaded.flatMap(row));
+  list.replaceChildren(h("div", { class: "group" }, t("builtIn")), ...built.flatMap(row));
 }
 
 $("#updates-button").addEventListener("click", () => {
@@ -2506,7 +2586,6 @@ function renderAll() {
   renderSwitch("listening-sound", state.draft.listening_sound);
   renderSwitch("graphics-card", state.draft.record_with_graphics_card);
   renderFrames();
-  renderCards();
   renderModels();
   renderAbout();
   renderColors();

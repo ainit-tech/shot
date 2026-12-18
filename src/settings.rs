@@ -28,15 +28,24 @@ pub struct Settings {
     pub language: Choice,
     pub autostart: bool,
     pub autoupdate: bool,
-    /// Whether masking has OpenAI Privacy Filter: the program downloads it, or removes it.
+    /// Whether masking has OpenAI Privacy Filter: the program asks ainit Models for it, which
+    /// downloads it.
     pub privacy_filter: bool,
-    /// Whether OpenAI Privacy Filter runs on the graphics card, if it can: the processor runs it otherwise.
-    pub privacy_filter_on_graphics_card: bool,
-    /// Whether the frozen screen has our model of the blocks of a window: the program downloads it,
-    /// or removes it.
+    /// Whether the program keeps OpenAI Privacy Filter loaded all the time, or only while the
+    /// screen is frozen.
+    pub keep_privacy_filter_loaded: bool,
+    /// Whether the frozen screen has our model of the blocks of a window, as `privacy_filter`.
     pub blocks_model: bool,
-    /// Whether the model of the blocks of a window runs on the graphics card, if it can.
-    pub blocks_on_graphics_card: bool,
+    /// Whether the program keeps the model of blocks loaded all the time, or only while the
+    /// screen is frozen.
+    pub keep_blocks_model_loaded: bool,
+    /// Where OpenAI Privacy Filter ran in ainitShot 0.2.11 and before: on the graphics card if it
+    /// could, or on the processor. Where a model runs is a setting of ainit Models now, shared by
+    /// all our programs: the program carries this one over once and takes it out of the file
+    /// (models/docs/transition.md, 5.3). Until then the file keeps it.
+    pub privacy_filter_on_graphics_card: Option<bool>,
+    /// The same of the model of blocks.
+    pub blocks_on_graphics_card: Option<bool>,
     /// Whether a chime says that the microphone has begun to listen to a question asked aloud.
     pub listening_sound: bool,
     /// Whether the graphics card packs a recording, if it can: the processor does otherwise.
@@ -206,9 +215,11 @@ impl Settings {
             autostart: false,
             autoupdate: true,
             privacy_filter: true,
-            privacy_filter_on_graphics_card: true,
+            keep_privacy_filter_loaded: true,
             blocks_model: true,
-            blocks_on_graphics_card: true,
+            keep_blocks_model_loaded: true,
+            privacy_filter_on_graphics_card: None,
+            blocks_on_graphics_card: None,
             listening_sound: true,
             record_with_graphics_card: true,
             frames_per_second: 60,
@@ -294,15 +305,15 @@ autoupdate = {autoupdate}
 {privacy_filter_note}
 privacy_filter = {privacy_filter}
 
-{privacy_filter_on_graphics_card_note}
-privacy_filter_on_graphics_card = {privacy_filter_on_graphics_card}
+{keep_privacy_filter_loaded_note}
+keep_privacy_filter_loaded = {keep_privacy_filter_loaded}
 
 {blocks_model_note}
 blocks_model = {blocks_model}
 
-{blocks_on_graphics_card_note}
-blocks_on_graphics_card = {blocks_on_graphics_card}
-
+{keep_blocks_model_loaded_note}
+keep_blocks_model_loaded = {keep_blocks_model_loaded}
+{carried}
 {listening_sound_note}
 listening_sound = {listening_sound}
 
@@ -350,12 +361,13 @@ first = \"{first}\"
             autoupdate = self.autoupdate,
             privacy_filter_note = notes.privacy_filter,
             privacy_filter = self.privacy_filter,
-            privacy_filter_on_graphics_card_note = notes.privacy_filter_on_graphics_card,
-            privacy_filter_on_graphics_card = self.privacy_filter_on_graphics_card,
+            keep_privacy_filter_loaded_note = notes.keep_privacy_filter_loaded,
+            keep_privacy_filter_loaded = self.keep_privacy_filter_loaded,
             blocks_model_note = notes.blocks_model,
             blocks_model = self.blocks_model,
-            blocks_on_graphics_card_note = notes.blocks_on_graphics_card,
-            blocks_on_graphics_card = self.blocks_on_graphics_card,
+            keep_blocks_model_loaded_note = notes.keep_blocks_model_loaded,
+            keep_blocks_model_loaded = self.keep_blocks_model_loaded,
+            carried = self.not_carried(&notes),
             listening_sound_note = notes.listening_sound,
             listening_sound = self.listening_sound,
             record_with_graphics_card_note = notes.record_with_graphics_card,
@@ -395,6 +407,27 @@ first = \"{first}\"
             }
         }
         file
+    }
+
+    /// The devices of the models still to be carried over to ainit Models, with their comments,
+    /// as the file keeps them until then: nothing once they are.
+    fn not_carried(&self, notes: &Notes) -> String {
+        let mut keys = String::new();
+        let devices = [
+            (notes.privacy_filter_on_graphics_card, "privacy_filter_on_graphics_card", self.privacy_filter_on_graphics_card),
+            (notes.blocks_on_graphics_card, "blocks_on_graphics_card", self.blocks_on_graphics_card),
+        ];
+        for (note, key, value) in devices {
+            if let Some(value) = value {
+                let _ = write!(keys, "\n{note}\n{key} = {value}\n");
+            }
+        }
+        keys
+    }
+
+    /// The settings without the devices of the models: they are carried over to ainit Models.
+    pub fn carried(&self) -> Settings {
+        Settings { privacy_filter_on_graphics_card: None, blocks_on_graphics_card: None, ..self.clone() }
     }
 
     /// Whether the settings can be put in force, and if not, what is wrong, with the setting's
@@ -478,8 +511,10 @@ impl Notes {
             autostart: tr_in(language, self.autostart),
             autoupdate: tr_in(language, self.autoupdate),
             privacy_filter: tr_in(language, self.privacy_filter),
+            keep_privacy_filter_loaded: tr_in(language, self.keep_privacy_filter_loaded),
             privacy_filter_on_graphics_card: tr_in(language, self.privacy_filter_on_graphics_card),
             blocks_model: tr_in(language, self.blocks_model),
+            keep_blocks_model_loaded: tr_in(language, self.keep_blocks_model_loaded),
             blocks_on_graphics_card: tr_in(language, self.blocks_on_graphics_card),
             listening_sound: tr_in(language, self.listening_sound),
             record_with_graphics_card: tr_in(language, self.record_with_graphics_card),
@@ -501,7 +536,7 @@ impl Notes {
 
 /// The comments of the settings file in English, for the test that every catalog has them.
 #[cfg(test)]
-pub fn notes() -> [&'static str; 23] {
+pub fn notes() -> [&'static str; 25] {
     let Notes {
         head,
         hotkey,
@@ -509,8 +544,10 @@ pub fn notes() -> [&'static str; 23] {
         autostart,
         autoupdate,
         privacy_filter,
+        keep_privacy_filter_loaded,
         privacy_filter_on_graphics_card,
         blocks_model,
+        keep_blocks_model_loaded,
         blocks_on_graphics_card,
         listening_sound,
         record_with_graphics_card,
@@ -528,9 +565,10 @@ pub fn notes() -> [&'static str; 23] {
         buttons,
     } = NOTES;
     [
-        head, hotkey, language, autostart, autoupdate, privacy_filter, privacy_filter_on_graphics_card, blocks_model,
-        blocks_on_graphics_card, listening_sound, record_with_graphics_card, frames_per_second, colors, width, ask, copy, folder,
-        name, panels, tools, queries, first, buttons,
+        head, hotkey, language, autostart, autoupdate, privacy_filter, keep_privacy_filter_loaded,
+        privacy_filter_on_graphics_card, blocks_model, keep_blocks_model_loaded, blocks_on_graphics_card, listening_sound,
+        record_with_graphics_card, frames_per_second, colors, width, ask, copy, folder, name, panels, tools, queries, first,
+        buttons,
     ]
 }
 
@@ -542,8 +580,10 @@ struct Notes {
     autostart: &'static str,
     autoupdate: &'static str,
     privacy_filter: &'static str,
+    keep_privacy_filter_loaded: &'static str,
     privacy_filter_on_graphics_card: &'static str,
     blocks_model: &'static str,
+    keep_blocks_model_loaded: &'static str,
     blocks_on_graphics_card: &'static str,
     listening_sound: &'static str,
     record_with_graphics_card: &'static str,
@@ -574,14 +614,20 @@ const NOTES: Notes = Notes {
 # and installs one once none of its windows is open; if false, it only shows a new version in the
 # settings window and the tray menu.",
     privacy_filter: "# OpenAI Privacy Filter, a model with which masking finds names, addresses, dates and links
-# too, not only keys, passwords, cards, e-mail and phones. It runs on the computer. The program
-# downloads it by itself, about 950 MB, and masks without it meanwhile; false removes it.",
+# too, not only keys, passwords, cards, e-mail and phones. It runs on the computer, in ainit Models,
+# which downloads it, about 950 MB; masking goes without it meanwhile. Where it runs is chosen in
+# the settings window, section Models.",
+    keep_privacy_filter_loaded: "# Keep OpenAI Privacy Filter loaded all the time, so that masking finds names at once. It takes
+# about 1 GB of memory, of the graphics card's if it runs there. If false, it is loaded while the
+# screen is frozen.",
     privacy_filter_on_graphics_card: "# Run OpenAI Privacy Filter on the graphics card. If false, or if the card can't run it, the
 # processor does.",
     blocks_model: "# ainitShot Blocks, our model of the blocks of a window, an alpha version: on the frozen screen the
-# block under the mouse lights up, and a click takes it. It runs on the computer. The program
-# downloads it by itself, about 100 MB, and lights up whole windows without it meanwhile; false
-# removes it.",
+# block under the mouse lights up, and a click takes it. It runs on the computer, in ainit Models,
+# which downloads it, about 100 MB; whole windows light up without it meanwhile.",
+    keep_blocks_model_loaded: "# Keep the model of blocks loaded all the time, so that the first window lights up its blocks at
+# once. It takes about 0.5 GB of memory, of the graphics card's if it runs there. If false, it is
+# loaded while the screen is frozen.",
     blocks_on_graphics_card: "# Run the model of the blocks of a window on the graphics card. If false, or if the card can't run
 # it, the processor does.",
     listening_sound: "# A short sound as the microphone begins to listen to a question asked aloud: the sign to speak.",
@@ -868,6 +914,23 @@ mod tests {
         assert!(error.contains("line 1"), "{error}");
         let error = Settings::parse("colors = [\"red\"]").unwrap_err();
         assert!(error.contains("red"), "{error}");
+    }
+
+    /// A file of ainitShot 0.2.11 has the devices of the models: the file keeps them until they go
+    /// over to ainit Models, and then leaves them out; a new file never has them.
+    #[test]
+    fn the_devices_of_the_models_stay_until_they_go_over() {
+        let old = "privacy_filter = true\nprivacy_filter_on_graphics_card = false\nblocks_model = true\nblocks_on_graphics_card = true";
+        let settings = Settings::parse(old).unwrap();
+        assert_eq!((settings.privacy_filter_on_graphics_card, settings.blocks_on_graphics_card), (Some(false), Some(true)));
+        assert!(settings.keep_privacy_filter_loaded && settings.keep_blocks_model_loaded);
+        let file = settings.to_file();
+        assert!(file.contains("privacy_filter_on_graphics_card = false") && file.contains("blocks_on_graphics_card = true"));
+        assert_eq!(Settings::parse(&file), Ok(settings.clone()));
+        let carried = settings.carried().to_file();
+        assert!(!carried.contains("on_graphics_card"), "{carried}");
+        assert_eq!(Settings::parse(&carried), Ok(settings.carried()));
+        assert!(!default_file().contains("on_graphics_card"));
     }
 
     /// A recording has 60 frames a second unless the file says 30; nothing else is taken.

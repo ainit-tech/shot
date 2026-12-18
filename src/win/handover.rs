@@ -69,6 +69,9 @@ pub enum Answer {
     CardFailed,
     /// A process that is alive left the mark: it stays, for the next time.
     Skipped,
+    /// It can't be taken now, as while the disk of the store is full or the file is busy: it
+    /// stays, for the next time.
+    Later,
 }
 
 /// The old folder of the models.

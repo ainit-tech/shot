@@ -59,14 +59,23 @@ thread_local! {
     static REGISTERED: Cell<bool> = const { Cell::new(false) };
 }
 
+/// What a folder is asked for.
+#[derive(Clone, Copy)]
+enum Picking {
+    /// Where screenshots are saved.
+    Saving,
+    /// Where ainit Models keeps the models.
+    Models,
+}
+
 struct Preferences {
     window: HWND,
     /// Comes a moment after the window, once WebView2 has made it.
     controller: Option<ICoreWebView2Controller>,
     /// Whether the page listens for a new hotkey, while the old one is held back.
     recording: bool,
-    /// The folder the dialog for a folder starts in.
-    picking: Option<PathBuf>,
+    /// The folder the dialog for a folder starts in, and what the folder is for.
+    picking: Option<(PathBuf, Picking)>,
     /// The program's icon on the window's title bar and on the taskbar.
     icons: Vec<HICON>,
 }
@@ -93,6 +102,7 @@ pub fn open() {
     WINDOW.with(|cell| {
         *cell.borrow_mut() = Some(Preferences { window, controller: None, recording: false, picking: None, icons });
     });
+    models::watch(true);
     bring_up(window);
     // The window shows whether someone is signed in to Google as it is now.
     app::check_account();
@@ -178,6 +188,7 @@ pub fn problem(text: &str) {
 /// Closes the window and lets its page go; the hotkey comes back if the page held it.
 pub fn close() {
     let Some(preferences) = WINDOW.with(|cell| cell.borrow_mut().take()) else { return };
+    models::watch(false);
     if preferences.recording {
         app::hold_hotkey(false);
     }
@@ -275,7 +286,17 @@ fn heard(message: &str) {
     match message["type"].as_str().unwrap_or_default() {
         "ready" => post(&first_look()),
         "save" => {
+            // The devices of the models wait in the file until they go over to ainit Models: the
+            // page doesn't show them, and its settings keep them.
             let saved = serde_json::from_value::<Settings>(message["settings"].clone())
+                .map(|settings| {
+                    let now = app::settings();
+                    Settings {
+                        privacy_filter_on_graphics_card: now.privacy_filter_on_graphics_card,
+                        blocks_on_graphics_card: now.blocks_on_graphics_card,
+                        ..settings
+                    }
+                })
                 .map_err(|e| e.to_string())
                 .and_then(app::save_settings);
             post(&match saved {
@@ -294,19 +315,13 @@ fn heard(message: &str) {
                 app::hold_hotkey(on);
             }
         }
-        "pickFolder" => {
-            let start = folder(message["folder"].as_str());
-            let window = WINDOW.with(|cell| {
-                let mut cell = cell.borrow_mut();
-                let preferences = cell.as_mut()?;
-                preferences.picking = Some(start);
-                Some(preferences.window)
-            });
-            // The dialog waits for the user, and WebView2 doesn't want to wait inside its event.
-            if let Some(window) = window {
-                unsafe { PostMessageW(window, WM_PICK_FOLDER, 0, 0) };
-            }
+        "pickFolder" => pick(folder(message["folder"].as_str()), Picking::Saving),
+        // The store of ainit Models goes to another folder, as on another disk.
+        "moveModels" => {
+            let start = PathBuf::from(message["folder"].as_str().unwrap_or_default());
+            pick(start, Picking::Models);
         }
+        "installModels" => models::install(),
         "openFolder" => app::open_folder(&folder(message["folder"].as_str())),
         "openFile" => {
             if let Err(problem) = shell::open_text(&app::settings_path()) {
@@ -322,7 +337,19 @@ fn heard(message: &str) {
         }
         "checkUpdates" => update::check_now(),
         "installUpdate" => update::install_now(),
-        "pauseModels" => models::pause(message["model"] == "blocks", message["paused"].as_bool().unwrap_or(false)),
+        "pauseModel" => {
+            let paused = message["paused"].as_bool().unwrap_or(false);
+            models::set(message["model"].as_str().unwrap_or_default(), |model| model.paused(paused));
+        }
+        "modelDevice" => {
+            if let Some(device) = models::placement(message["device"].as_str().unwrap_or_default()) {
+                models::set(message["model"].as_str().unwrap_or_default(), |model| model.device(device));
+            }
+        }
+        "modelInGames" => {
+            let held = message["held"].as_bool().unwrap_or(false);
+            models::set(message["model"].as_str().unwrap_or_default(), |model| model.hold_in_games(held));
+        }
         "licenses" => post(&licenses()),
         "openSite" => app::open_site(site::OVERVIEW),
         "openSource" => {
@@ -476,11 +503,27 @@ fn client_rect(window: HWND) -> ComRect {
 }
 
 /// Shows the dialog for a folder and tells the page what was chosen.
+/// Asks the user for a folder, from this one on.
+fn pick(start: PathBuf, picking: Picking) {
+    let window = WINDOW.with(|cell| {
+        let mut cell = cell.borrow_mut();
+        let preferences = cell.as_mut()?;
+        preferences.picking = Some((start, picking));
+        Some(preferences.window)
+    });
+    // The dialog waits for the user, and WebView2 doesn't want to wait inside its event.
+    if let Some(window) = window {
+        unsafe { PostMessageW(window, WM_PICK_FOLDER, 0, 0) };
+    }
+}
+
 fn pick_folder(window: HWND) {
     let start = WINDOW.with(|cell| cell.borrow_mut().as_mut()?.picking.take());
-    let Some(start) = start else { return };
-    if let Some(folder) = shell::pick_folder(window, &start) {
-        post(&json!({ "type": "folder", "path": folder.to_string_lossy() }));
+    let Some((start, picking)) = start else { return };
+    let Some(folder) = shell::pick_folder(window, &start) else { return };
+    match picking {
+        Picking::Saving => post(&json!({ "type": "folder", "path": folder.to_string_lossy() })),
+        Picking::Models => models::move_store(folder),
     }
 }
 

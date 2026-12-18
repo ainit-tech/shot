@@ -241,7 +241,7 @@ mod tests {
     fn masking_bench() {
         unsafe { CoInitializeEx(std::ptr::null(), COINIT_MULTITHREADED as u32) };
         let out = std::env::var_os("SCREENSHOT_MASKING_OUT").map_or_else(|| std::env::temp_dir().join("ainitshot-masking"), PathBuf::from);
-        println!("The model is used: {}", models::use_downloaded());
+        println!("ainit Models finds names too: {}", models::wait_for(models::Feature::Filter));
         let addresses: Vec<String> = ADDRESSES.map(String::from).into();
         let mut cases = vec![("dns-panel".to_string(), panel(), addresses.clone()), ("dns-dig".to_string(), dig(), addresses)];
         if let Some(folder) = std::env::var_os("SCREENSHOT_MASKING") {

@@ -1,0 +1,12 @@
+{
+  "name": "models",
+  "version": "0.1.0",
+  "date": "2026-12-18",
+  "files": {
+    "windows-x64": {
+      "url": "http://127.0.0.1/download/0.1.0/models-0.1.0-windows-x64-setup.exe",
+      "size": 47104,
+      "sha256": "943463be1f1b489dc5eb11bf29976801eba949e9656b8e3c1ceea18f27da5369"
+    }
+  }
+}
