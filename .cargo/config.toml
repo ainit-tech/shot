@@ -1,0 +1,4 @@
+# The C runtime goes into the program itself: a clean Windows has no VCRUNTIME140.dll, and the
+# installer brings none. The same for builds here, in CI with cargo-xwin and in the test machine.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
