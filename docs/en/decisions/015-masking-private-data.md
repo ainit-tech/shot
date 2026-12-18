@@ -38,24 +38,17 @@ The recognition with the rectangles of words is already in the program, and a fi
 - **Finding.** In each reading, the rules and the model mark parts of the text. The words of each part are covered: words next to each other on a line by one rectangle, a little bigger than they are. Covers of the two readings that overlap become one.
 - **The rules** find IP addresses of versions 4 and 6 as the recognition reads them: with O, Ø or I for some digits, and a space by a dot or a colon.
 - **The covers** are ordinary filled rectangles in the chosen colour: Delete removes one, and Ctrl+Z takes all of them back in one step.
-- **The model** is loaded at the first masking and let go after 10 minutes unused. It runs on the graphics card, through ONNX Runtime's provider of WebGPU, which works over DirectX 12 on any card that has it, or on the processor, as the settings say. A model the card can't run runs on the processor.
-- **The download:**
-  - The model is downloaded in the background into `%LOCALAPPDATA%\ainitShot\models`, from OpenAI's repository at a fixed commit.
-  - ONNX Runtime 1.31.0 comes with it, and the provider of WebGPU 0.5.0 with its compiler of shaders. Their files are taken out of Microsoft's packages on NuGet by ranges of bytes: 6 MB of 160, and 14 MB of 47. ONNX Runtime came from Microsoft's releases on GitHub until they were gone in November 2026; the file is the same. The provider 0.6.0 turns on a preview of DirectX where Windows' Developer Mode is on: there it took the program down without the preview's files, and with them its compiler failed on the shaders; 0.5.0, built for ONNX Runtime 1.31, has no such preview.
-  - A mark is left while a model is loaded on the card and runs there the first time. If the program goes down in between, the model runs on the processor from its next start on, until the card is chosen for it again.
-  - Once a model has run on the card, the program ends its process at once, without letting the libraries go: those of the card have hung a process at its end after a model there had been let go, and a process that doesn't end keeps the program from starting again.
-  - The buffers of a run on the card go back to it once the run is over (`lazyRelease` of ONNX Runtime's provider of WebGPU). Kept for the next run, as the provider does by default, they held 2 to 3 GB for the model of blocks, which stays loaded, and Windows counts the card's memory of a process in its private bytes. The provider gives the card back the memory of all its models there only together: OpenAI Privacy Filter let go from the card takes the model of blocks with it, which is made ready again. On an RTX 2060 the program's private bytes came to 0.5 GB with the model of blocks made ready instead of 2.3, 0.9 after windows of ten sizes instead of up to 3.0, 1.6 with the filter instead of 3.6, and 0.55 again once the filter was let go, where 3.6 had stayed. The windows took no longer. Checked on December 6, 2026.
-  - Every file is checked against its SHA-256 before it takes its place.
-  - A download cut short goes on from where it stopped. Without a connection, the program tries again in two minutes.
-- **Until the model is downloaded,** masking works with the rules:
+- **The model** runs in ainit Models, the program of ours that keeps the models of all our programs ([decision](018-models-in-ainit-models.md)): masking asks it for the task `find_private/1` by the contract `shot.privacy/1`, and ainit Models chooses the model the contract admits, OpenAI Privacy Filter, downloads it from OpenAI's repository at a fixed commit and runs it, on the graphics card or on the processor. The program keeps it loaded all the time (`keep_privacy_filter_loaded`), so that the first masking doesn't wait seconds for it; turned off, it is loaded while the screen is frozen.
+- **Until the model is there,** masking works with the rules:
   - a thin line under the button's icon shows how far the download has come;
   - the button's hint and a note after masking say that names and addresses aren't looked for yet;
   - when the download ends, one notification says that smart masking is ready.
-- **The settings window** has a section "Models" with the model's switch and version, how its download goes, and a button that pauses it. The switch is `privacy_filter` in the settings file; turning it off removes the model. A choice under it says where the model runs: on the graphics card, as by default, or on the processor (`privacy_filter_on_graphics_card`); if the card couldn't run it, a line says so.
+- **The settings window** has a section "Models" with the model's switch, name and version, how its files come or why they wait, and a button that pauses the download. The switch is `privacy_filter` in the settings file; turned off, the program takes its want back, and ainit Models removes the model unless another program uses it. Choices under it say where the model runs, "as is best", on the graphics card or on the processor, and whether it stays on the card in games; if the card couldn't run it, a line says so.
+- **Before ainit Models,** up to version 0.2.11, the program downloaded the model itself into `%LOCALAPPDATA%\ainitShot\models`, with ONNX Runtime 1.31.0 and its provider of WebGPU 0.5.0, and ran it in its own process. Those files go over to ainit Models without being downloaded again.
 
 ## Consequences
 
-- The model takes about 950 MB of the disk, what runs it 50 MB more, and about 0.9 GB of memory while it is loaded.
+- The model takes about 950 MB of the disk, what runs it 50 MB more, and about 1 GB of memory while it is loaded, in ainit Models.
 - The model is strongest in English: in other languages, especially those not written in Latin letters, it may miss more.
 - What the recognition misreads isn't found; small and monospaced letters, as in terminals, are the hardest.
 - Faces aren't found: they have no text. A small model of their own can be added later.

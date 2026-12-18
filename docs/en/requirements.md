@@ -48,7 +48,7 @@ All tools share the colour and the line width. The colours are in the settings, 
 
 Text is written as typed: Enter puts it down, Shift+Enter starts a new line, Ctrl+V pastes, the arrow keys, Home and End move the caret, Delete takes away the letter after it, Esc lets the text go. While text is being written, the keys of the tools and buttons type letters.
 
-**Masking**, with its button between the colour and Undo or with Ctrl+M, covers the private data of the screenshot with filled rectangles of the colour chosen: keys, passwords, card and account numbers, e-mail addresses, phone numbers and IP addresses, and with OpenAI Privacy Filter, a model that runs on the computer and that the program downloads by itself, names, addresses, dates and links too. Ctrl+Z takes all the rectangles back at once ([decision](decisions/015-masking-private-data.md)).
+**Masking**, with its button between the colour and Undo or with Ctrl+M, covers the private data of the screenshot with filled rectangles of the colour chosen: keys, passwords, card and account numbers, e-mail addresses, phone numbers and IP addresses, and with OpenAI Privacy Filter, a model that runs on the computer in ainit Models, which downloads it, names, addresses, dates and links too. Ctrl+Z takes all the rectangles back at once ([decision](decisions/015-masking-private-data.md)).
 
 ## Changing annotations
 
