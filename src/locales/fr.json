@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Sinon, un jeu en plein écran prend la carte, et le modèle revient après lui.",
     "modelAlsoFor": "Aussi utilisé par {programs}",
     "modelsStore": "Les modèles se trouvent dans {path} : {size} Go, {free} Go libres sur son disque.",
-    "moveStore": "Déplacer…"
+    "moveStore": "Déplacer…",
+    "modelCardFailedWaits": "La carte graphique n’a pas pu l’exécuter : le modèle attend qu’un autre emplacement soit choisi"
   },
   "guide": {
     "start": "Commencer",

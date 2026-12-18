@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Kitaip žaidimas per visą ekraną gauna plokštę, o modelis grįžta po jo.",
     "modelAlsoFor": "Taip pat naudoja {programs}",
     "modelsStore": "Modeliai yra {path}: {size} GB, jo diske laisva {free} GB.",
-    "moveStore": "Perkelti…"
+    "moveStore": "Perkelti…",
+    "modelCardFailedWaits": "Vaizdo plokštė negalėjo jo paleisti: modelis laukia, kol bus pasirinkta kita vieta"
   },
   "guide": {
     "start": "Pradėti",

@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Vinginevyo mchezo wa skrini nzima hupata kadi, na modeli hurudi baada yake.",
     "modelAlsoFor": "Inatumiwa pia na {programs}",
     "modelsStore": "Modeli ziko katika {path}: GB {size}, GB {free} ziko wazi kwenye diski yake.",
-    "moveStore": "Hamisha…"
+    "moveStore": "Hamisha…",
+    "modelCardFailedWaits": "Kadi ya michoro haikuweza kuiendesha: modeli inasubiri hadi mahali pengine pachaguliwe"
   },
   "guide": {
     "start": "Anza",

@@ -2,7 +2,7 @@
 //! one thread sets and another waits for, the SID of this account, named mutexes and launching a
 //! process.
 
-use std::ffi::{OsStr, OsString};
+use std::ffi::{OsStr, OsString, c_void};
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
@@ -13,12 +13,16 @@ use windows::Win32::Foundation::{
     WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows::Win32::Security::Authorization::ConvertSidToStringSidW;
-use windows::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
+use windows::Win32::Security::{
+    GetTokenInformation, TOKEN_DUPLICATE, TOKEN_QUERY, TOKEN_USER, TokenUser,
+};
+use windows::Win32::System::Environment::{CreateEnvironmentBlock, DestroyEnvironmentBlock};
 use windows::Win32::System::Threading::{
-    CREATE_BREAKAWAY_FROM_JOB, CreateEventW, CreateProcessW, DETACHED_PROCESS, GetCurrentProcess,
-    GetExitCodeProcess, NORMAL_PRIORITY_CLASS, OpenMutexW, OpenProcessToken, PROCESS_INFORMATION,
-    PROCESS_NAME_WIN32, QueryFullProcessImageNameW, ReleaseMutex, ResetEvent, STARTUPINFOW,
-    SYNCHRONIZATION_SYNCHRONIZE, SetEvent, WaitForMultipleObjects,
+    CREATE_BREAKAWAY_FROM_JOB, CREATE_UNICODE_ENVIRONMENT, CreateEventW, CreateProcessW,
+    DETACHED_PROCESS, GetCurrentProcess, GetExitCodeProcess, NORMAL_PRIORITY_CLASS, OpenMutexW,
+    OpenProcessToken, PROCESS_INFORMATION, PROCESS_NAME_WIN32, QueryFullProcessImageNameW,
+    ReleaseMutex, ResetEvent, STARTUPINFOW, SYNCHRONIZATION_SYNCHRONIZE, SetEvent,
+    WaitForMultipleObjects, WaitForSingleObject,
 };
 use windows::core::{PCWSTR, PWSTR};
 
@@ -78,6 +82,13 @@ impl Event {
     pub(crate) fn new(manual: bool) -> io::Result<Event> {
         // SAFETY: no attributes and no name: a plain event of this process.
         Handle::made(unsafe { CreateEventW(None, manual, false, PCWSTR::null()) }).map(Event)
+    }
+
+    /// A named event of this session, which a process this one starts sets: `Local\…`.
+    pub(crate) fn named(name: &str) -> io::Result<Event> {
+        let name = wide(name);
+        // SAFETY: the name ends with its zero and lives through the call.
+        Handle::made(unsafe { CreateEventW(None, true, false, PCWSTR(name.as_ptr())) }).map(Event)
     }
 
     pub(crate) fn set(&self) {
@@ -236,17 +247,68 @@ pub(crate) fn open_mutex(name: &str) -> Option<Handle> {
         .ok()
 }
 
+/// Whether another process owns a mutex now. A mutex nobody owns, or one left by a process that
+/// ended, is taken by this look and given back at once.
+pub(crate) fn owned_elsewhere(mutex: &Handle) -> bool {
+    // SAFETY: the mutex is open while the caller holds it.
+    let woke = unsafe { WaitForSingleObject(mutex.raw(), 0) };
+    if woke == WAIT_TIMEOUT {
+        return true;
+    }
+    if woke == WAIT_OBJECT_0 || woke == WAIT_ABANDONED_0 {
+        release_mutex(mutex);
+    }
+    false
+}
+
 /// Gives back a mutex that a wait took: the wait for a mutex owns it once it ends.
 pub(crate) fn release_mutex(mutex: &Handle) {
     // SAFETY: the mutex is open; releasing one this thread doesn't own only fails.
     let _ = unsafe { ReleaseMutex(mutex.raw()) };
 }
 
+/// The environment of this account as Windows gives it to a program started anew: none of the
+/// variables this process was given. Nothing if Windows doesn't give it.
+pub(crate) fn account_environment() -> Option<Vec<u16>> {
+    let mut token = HANDLE::default();
+    // SAFETY: the pseudo-handle of this process; `token` receives a handle.
+    unsafe {
+        OpenProcessToken(
+            GetCurrentProcess(),
+            TOKEN_QUERY | TOKEN_DUPLICATE,
+            &mut token,
+        )
+    }
+    .ok()?;
+    let token = Handle::own(token).ok()?;
+    let mut block: *mut c_void = std::ptr::null_mut();
+    // SAFETY: the token is open; Windows allocates the block.
+    unsafe { CreateEnvironmentBlock(&mut block, Some(token.raw()), false) }.ok()?;
+    // `name=value` strings, each ending with a zero, and one more zero at the end.
+    let start = block.cast::<u16>();
+    let mut units = Vec::new();
+    loop {
+        // SAFETY: the block ends with two zeros in a row, and nothing is read past them.
+        let unit = unsafe { *start.add(units.len()) };
+        units.push(unit);
+        if unit == 0 && units.len() >= 2 && units[units.len() - 2] == 0 {
+            break;
+        }
+    }
+    // SAFETY: Windows allocated the block above.
+    let _ = unsafe { DestroyEnvironmentBlock(block) };
+    Some(units)
+}
+
 /// Starts a program with these arguments, without a window, in its own folder, at the usual
 /// priority whatever this one's is, and outside the job of this process where Windows allows it:
 /// the model program serves every program and outlives the one that started it, and so does an
-/// installer.
-pub(crate) fn launch(exe: &Path, arguments: &str) -> io::Result<Handle> {
+/// installer. With `environment`, it gets that instead of this process's.
+pub(crate) fn launch(
+    exe: &Path,
+    arguments: &str,
+    environment: Option<&[u16]>,
+) -> io::Result<Handle> {
     let application = wide(exe);
     let mut line = OsString::from("\"");
     line.push(exe.as_os_str());
@@ -265,6 +327,9 @@ pub(crate) fn launch(exe: &Path, arguments: &str) -> io::Result<Handle> {
         if break_away {
             flags |= CREATE_BREAKAWAY_FROM_JOB;
         }
+        if environment.is_some() {
+            flags |= CREATE_UNICODE_ENVIRONMENT;
+        }
         // Windows may write into the line: a fresh copy for each try.
         let mut line = wide(&line);
         let mut started = PROCESS_INFORMATION::default();
@@ -277,7 +342,7 @@ pub(crate) fn launch(exe: &Path, arguments: &str) -> io::Result<Handle> {
                 None,
                 false,
                 flags,
-                None,
+                environment.map(|block| block.as_ptr().cast::<c_void>()),
                 folder
                     .as_ref()
                     .map_or(PCWSTR::null(), |folder| PCWSTR(folder.as_ptr())),
@@ -302,4 +367,38 @@ pub(crate) fn launch(exe: &Path, arguments: &str) -> io::Result<Handle> {
         }
     }
     unreachable!("the second try returns either way")
+}
+
+#[cfg(test)]
+mod tests {
+    use windows::Win32::System::Threading::CreateMutexW;
+
+    use super::*;
+
+    #[test]
+    fn a_mutex_owned_by_another_thread_is_owned_elsewhere_and_a_free_one_isnt() {
+        let name = format!(r"Local\ainit.models.test.mutex.{}", std::process::id());
+        let wide_name = wide(&name);
+        let (owned, release) = std::sync::mpsc::channel();
+        let (released, done) = std::sync::mpsc::channel::<()>();
+        let owner = std::thread::spawn(move || {
+            // SAFETY: a named mutex this thread owns until told.
+            let mutex =
+                Handle::made(unsafe { CreateMutexW(None, true, PCWSTR(wide_name.as_ptr())) })
+                    .unwrap();
+            owned.send(()).unwrap();
+            done.recv().unwrap();
+            release_mutex(&mutex);
+        });
+        release.recv().unwrap();
+        let mutex = open_mutex(&name).unwrap();
+        assert!(owned_elsewhere(&mutex));
+        released.send(()).unwrap();
+        owner.join().unwrap();
+        assert!(
+            !owned_elsewhere(&mutex),
+            "free: taken by the look and given back"
+        );
+        assert!(!owned_elsewhere(&mutex), "and free again");
+    }
 }

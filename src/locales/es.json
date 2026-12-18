@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Si no, un juego a pantalla completa recibe la tarjeta, y el modelo vuelve después.",
     "modelAlsoFor": "También lo usa {programs}",
     "modelsStore": "Los modelos están en {path}: {size} GB, {free} GB libres en su disco.",
-    "moveStore": "Mover…"
+    "moveStore": "Mover…",
+    "modelCardFailedWaits": "La tarjeta gráfica no pudo ejecutarlo: el modelo espera a que se elija otro lugar"
   },
   "guide": {
     "start": "Empezar",

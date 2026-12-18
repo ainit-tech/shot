@@ -1,19 +1,19 @@
-//! The client's thread: it reaches the model program, starting it when nobody serves its pipe and
-//! waiting out its installer, greets it, holds and subscribes again after every new connection,
-//! and closes the pipe once nothing needs it. What goes on the pipe and what comes back is in
-//! [`talk`].
+//! The client's thread: it reaches the model program ([`start`]), greets it, holds and
+//! subscribes again after every new connection, and closes the pipe once nothing needs it. What
+//! goes on the pipe and what comes back is in [`talk`].
 
+mod start;
 mod talk;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::io::BufReader;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 use std::{fmt, thread};
 
 use serde_json::{Map, Value, json};
 
+use self::start::{BUSY_MS, Reaching};
 use super::{Ask, Command, Held, HoldState, Mode, Program, Queue, Status, trial_exe};
 use crate::events::{Feed, Promise};
 use crate::frame;
@@ -21,7 +21,7 @@ use crate::install;
 use crate::installed::{self, Installation, Watch};
 use crate::pipe::{self, Pipe, Server};
 use crate::tasks::{Hold, Part};
-use crate::win::{self, Handle, Woke};
+use crate::win::{self, Woke};
 use crate::wire::{API, Error, ErrorKind, Want};
 
 /// The client's thread and all it knows.
@@ -35,24 +35,30 @@ pub(super) struct Core {
     installations: Vec<Feed<Option<Installation>>>,
     connection: Option<Connection>,
     generation: u64,
+    /// Where reaching the model program stands.
+    reaching: Reaching,
+    /// Copies started without a pipe since the last hello answered.
+    launches: u32,
+    /// Connections in a row that broke before hello's answer: a copy ending as this client came
+    /// takes one more look, a server that closes each one is said not to start.
+    attempts: u32,
+    /// Connections in a row that broke without answering anything but hello: the second waits
+    /// for a new fact, so a program that falls on what the client sends again isn't started
+    /// again and again.
+    barren: u32,
     /// The program's wants as it last named them; nothing until it names any.
     wants: Option<Vec<Want>>,
     /// Replies to `wants` that the next hello keeps.
     wants_waiting: Vec<Promise>,
     /// Changes of wants on the way, as `want` and `unwant`.
     batches: HashMap<u64, Batch>,
+    next_batch: u64,
     /// Requests waiting for a connection.
     asks: VecDeque<Ask>,
     holds: BTreeMap<u64, HoldEntry>,
     subscriptions: BTreeMap<u64, Subscription>,
     /// Whether to try reaching the model program: false after a try failed, until a new fact.
     may_try: bool,
-    /// The installer of the model program, while it works: the client waits for its end.
-    setup: Option<Handle>,
-    /// The installer's mutex ended a wait without its process ending: look at it once a second.
-    setup_polled: bool,
-    /// Connections that broke before hello's answer, in a row.
-    attempts: u32,
     stopping: bool,
 }
 
@@ -60,6 +66,15 @@ struct Connection {
     pipe: Arc<Pipe>,
     generation: u64,
     greeted: bool,
+    /// The model program refused this client's api: only `update` goes now (`docs/protocol.md`,
+    /// section 3).
+    refused: Option<Error>,
+    /// A write failed: nothing more goes, and the connection ends when its reader has read all
+    /// that came — answers that came before the break still count.
+    unwritable: bool,
+    /// Whether anything but hello was answered: a connection that answered nothing more and broke
+    /// is barren.
+    answered: bool,
     next_id: u64,
     /// The wants the hello named, until its answer.
     hello_wants: Option<Vec<Want>>,
@@ -68,8 +83,6 @@ struct Connection {
     waiting: HashMap<u64, Awaiting>,
     /// The ids of calls on the pipe, by the program's numbers.
     calls: HashMap<u64, u64>,
-    /// The holds by the model program's ids.
-    server_holds: HashMap<String, u64>,
     /// The keys of `status` the model program sends: nothing if none, `Some(None)` for all.
     subscribed: Option<Option<BTreeSet<String>>>,
     /// The state as known on this connection.
@@ -124,32 +137,23 @@ struct Subscription {
     snapshot: bool,
 }
 
-/// Why the model program isn't reached now.
-enum Missing {
-    /// Its installer works: wait for its end.
-    Installing(Handle),
-    Error(Error),
-}
-
 /// Where the model program is and who it must be.
 struct Target {
     pipe: String,
     server: Server,
     exe: Option<PathBuf>,
-    /// The mutex the model program holds while it runs.
+    /// The mutex the model program owns while it runs.
     running: Option<String>,
-    /// The mutex its installer and uninstaller hold while they work.
+    /// The mutex its installer and uninstaller own while they work.
     setup: Option<&'static str>,
+    /// The environment a started model program gets: the account's own for the installed one,
+    /// which serves every program; nothing — this process's — for a trial one.
+    environment: Option<Vec<u16>>,
 }
 
-/// How long the installer's mutex is looked at again when it ended a wait without its process
-/// ending, and how often a launched model program's pipe is looked for: Windows has no event for
-/// a pipe that appears.
-const LOOK_AGAIN_MS: u32 = 20;
-/// How many times the client starts the model program, or connects to it, before it says it
-/// didn't start: a copy that was ending as this one came takes one more.
+/// How many copies the client starts, without a pipe opened, before it says the model program
+/// didn't start.
 const LAUNCHES: u32 = 3;
-const SETUP_LOOK_AGAIN_MS: u32 = 1000;
 
 fn not_started(what: impl fmt::Display) -> Error {
     Error::client(ErrorKind::NotStarted, what.to_string())
@@ -184,16 +188,18 @@ impl Core {
             installations: Vec::new(),
             connection: None,
             generation: 0,
+            reaching: Reaching::Idle,
+            launches: 0,
+            attempts: 0,
+            barren: 0,
             wants: None,
             wants_waiting: Vec::new(),
             batches: HashMap::new(),
+            next_batch: 1,
             asks: VecDeque::new(),
             holds: BTreeMap::new(),
             subscriptions: BTreeMap::new(),
             may_try: true,
-            setup: None,
-            setup_polled: false,
-            attempts: 0,
             stopping: false,
         }
     }
@@ -213,25 +219,26 @@ impl Core {
                 handles.push(handle);
                 handles.len() - 1
             });
-            let setup_at = match (&self.setup, self.setup_polled) {
-                (Some(setup), false) => {
-                    handles.push(setup.raw());
-                    Some(handles.len() - 1)
-                }
-                _ => None,
-            };
-            let timeout = if self.setup.is_some() && self.setup_polled {
-                SETUP_LOOK_AGAIN_MS
+            let reaching_from = handles.len();
+            handles.extend(self.reaching.handles());
+            let timeout = if matches!(self.reaching, Reaching::Busy) {
+                BUSY_MS
             } else {
                 u32::MAX
             };
             match win::wait_any(&handles, timeout) {
                 Ok(Woke::By(at)) if Some(at) == watch_at => self.installation_changed(),
-                Ok(Woke::By(at)) if Some(at) == setup_at => self.setup_ended(false),
-                Ok(Woke::Abandoned(at)) if Some(at) == setup_at => self.setup_ended(true),
-                Ok(Woke::TimedOut) => self.setup_looked_at(),
+                Ok(Woke::By(at) | Woke::Abandoned(at)) if at >= reaching_from => {
+                    self.reaching_woke(at - reaching_from);
+                }
+                Ok(Woke::TimedOut) => self.busy_passed(),
                 Ok(_) => {}
-                Err(_) => thread::sleep(Duration::from_millis(100)),
+                Err(_) => {
+                    // A handle went bad: wait without it rather than wake for it again and again.
+                    self.watch = Watch::Nothing;
+                    self.reaching = Reaching::Idle;
+                    self.may_try = true;
+                }
             }
         }
     }
@@ -255,7 +262,7 @@ impl Core {
                         server: None,
                     },
                 );
-                if self.greeted() {
+                if self.writable() {
                     self.send_hold(number);
                     self.subscribe(false);
                 }
@@ -303,10 +310,11 @@ impl Core {
             .is_some_and(|connection| connection.generation == generation)
     }
 
-    fn greeted(&self) -> bool {
-        self.connection
-            .as_ref()
-            .is_some_and(|connection| connection.greeted)
+    /// Whether requests go on the pipe now: it is greeted, the program's api taken, and writes go.
+    fn writable(&self) -> bool {
+        self.connection.as_ref().is_some_and(|connection| {
+            connection.greeted && connection.refused.is_none() && !connection.unwritable
+        })
     }
 
     /// Whether anything needs the model program.
@@ -322,9 +330,10 @@ impl Core {
         let Some(connection) = &self.connection else {
             return false;
         };
-        connection.greeted
-            && !self.needed()
+        let served = connection.greeted && (!self.needed() || connection.refused.is_some());
+        served
             && self.batches.is_empty()
+            && !connection.unwritable
             && connection
                 .waiting
                 .values()
@@ -334,23 +343,11 @@ impl Core {
     /// Connects if something needs the model program, and closes the pipe if nothing does.
     fn settle(&mut self) {
         if self.connection.is_none() {
-            if self.needed() && self.may_try && self.setup.is_none() {
-                self.connect();
+            if self.needed() && self.may_try && matches!(self.reaching, Reaching::Idle) {
+                self.reach();
             }
         } else if self.idle() {
             self.close();
-        }
-    }
-
-    fn connect(&mut self) {
-        self.may_try = false;
-        match self.reach() {
-            Ok(pipe) => self.greet(pipe),
-            Err(Missing::Installing(setup)) => {
-                self.setup = Some(setup);
-                self.setup_polled = false;
-            }
-            Err(Missing::Error(error)) => self.unreachable(error),
         }
     }
 
@@ -374,6 +371,7 @@ impl Core {
                     server: Server::Exe(installation.exe.clone()),
                     exe: Some(installation.exe),
                     setup: Some(install::SETUP),
+                    environment: win::account_environment(),
                 })
             }
             Mode::Trial => {
@@ -392,8 +390,10 @@ impl Core {
                     server: Server::Exe(installation.exe.clone()),
                     exe: Some(installation.exe),
                     setup: None,
+                    environment: None,
                 })
             }
+            #[cfg(feature = "fake")]
             Mode::Fake(address) => {
                 if address.installation().is_none() {
                     return Err(Error::client(
@@ -407,94 +407,10 @@ impl Core {
                     exe: None,
                     running: None,
                     setup: None,
+                    environment: None,
                 })
             }
         }
-    }
-
-    /// Opens the pipe, starting the model program if nobody serves it, and checks its server.
-    fn reach(&mut self) -> Result<Arc<Pipe>, Missing> {
-        let target = self.target().map_err(Missing::Error)?;
-        for _ in 0..LAUNCHES {
-            let pipe = match Pipe::open(&target.pipe) {
-                Ok(Some(pipe)) => pipe,
-                Ok(None) => self.start(&target)?,
-                Err(error) => {
-                    return Err(Missing::Error(not_started(format!(
-                        "the pipe of the model program doesn't open: {error}"
-                    ))));
-                }
-            };
-            match pipe.check_server(&target.server) {
-                Ok(()) => return Ok(Arc::new(pipe)),
-                // Another account's process, or another file: the client sends it nothing.
-                Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
-                    pipe.close();
-                    return Err(Missing::Error(not_started(error)));
-                }
-                // The server ended as this client came: the next try finds the next copy.
-                Err(_) => pipe.close(),
-            }
-        }
-        Err(Missing::Error(not_started(
-            "the model program ended each time this client came",
-        )))
-    }
-
-    /// Starts the model program and waits for its pipe, as long as its process lives.
-    fn start(&mut self, target: &Target) -> Result<Pipe, Missing> {
-        if let Some(setup) = target.setup.and_then(win::open_mutex) {
-            // Its installer works: a model program started now would hold the files it replaces.
-            return Err(Missing::Installing(setup));
-        }
-        let Some(exe) = &target.exe else {
-            return Err(Missing::Error(not_started("the model program doesn't run")));
-        };
-        let look = |target: &Target| match Pipe::open(&target.pipe) {
-            Ok(pipe) => Ok(pipe),
-            Err(error) => Err(Missing::Error(not_started(format!(
-                "the pipe of the model program doesn't open: {error}"
-            )))),
-        };
-        let stopped = || Missing::Error(unreached("the client stops"));
-        for _ in 0..LAUNCHES {
-            let process = win::launch(exe, "").map_err(|error| {
-                Missing::Error(not_started(format!(
-                    "{} doesn't start: {error}",
-                    exe.display()
-                )))
-            })?;
-            loop {
-                if let Some(pipe) = look(target)? {
-                    return Ok(pipe);
-                }
-                if self.queue.stop_asked() {
-                    return Err(stopped());
-                }
-                match win::wait_any(&[process.raw()], LOOK_AGAIN_MS) {
-                    Ok(Woke::TimedOut) => {}
-                    _ => break,
-                }
-            }
-            // It ended: another copy holds the mutex. One that starts opens its pipe; one that
-            // ends lets the mutex go, and then this one starts again.
-            while let Some(_running) = target.running.as_deref().and_then(win::open_mutex) {
-                if let Some(pipe) = look(target)? {
-                    return Ok(pipe);
-                }
-                if self.queue.stop_asked() {
-                    return Err(stopped());
-                }
-                thread::sleep(Duration::from_millis(u64::from(LOOK_AGAIN_MS)));
-            }
-            if let Some(pipe) = look(target)? {
-                return Ok(pipe);
-            }
-        }
-        Err(Missing::Error(not_started(format!(
-            "{} ended without opening its pipe",
-            exe.display()
-        ))))
     }
 
     fn greet(&mut self, pipe: Arc<Pipe>) {
@@ -502,6 +418,7 @@ impl Core {
         for entry in self.holds.values() {
             entry.set(HoldState::Connecting, None);
         }
+        self.reaching = Reaching::Idle;
         self.generation += 1;
         let generation = self.generation;
         {
@@ -516,12 +433,14 @@ impl Core {
             pipe,
             generation,
             greeted: false,
+            refused: None,
+            unwritable: false,
+            answered: false,
             next_id: 1,
             hello_wants: self.wants.clone(),
             delivered: None,
             waiting: HashMap::new(),
             calls: HashMap::new(),
-            server_holds: HashMap::new(),
             subscribed: None,
             view: Value::Object(Map::new()),
         });
@@ -536,8 +455,11 @@ impl Core {
         }
         self.request("hello", hello, Vec::new(), Awaiting::Hello);
     }
-    /// The pipe broke: what waited on it fails as `unreached`, holds and subscriptions wait for
-    /// the next connection, which comes at once if this one was good.
+
+    /// The pipe ended, after all that came on it was read: what waited on it fails as
+    /// `unreached`, holds and subscriptions wait for the next connection. It comes at once once
+    /// for each break; a second connection in a row that broke without answering anything but
+    /// hello waits for a new fact.
     fn lost(&mut self, why: String) {
         let Some(connection) = self.connection.take() else {
             return;
@@ -560,26 +482,38 @@ impl Core {
         for entry in self.holds.values_mut() {
             entry.server = None;
         }
-        if greeted {
-            // A connection that worked broke: holds and subscriptions hear it.
-            for entry in self.holds.values() {
-                entry.set(HoldState::Connecting, None);
-            }
-            for subscription in self.subscriptions.values_mut() {
-                subscription.snapshot = false;
-                subscription.feed.send(Status::Unreached(error.clone()));
-            }
-            self.attempts = 0;
-            self.may_try = true;
-        } else if self.attempts + 1 < LAUNCHES {
-            // It was ending as this client came: the next try finds the next copy, and nobody
-            // needs to hear of this one.
+        if !greeted {
             self.attempts += 1;
+            if self.attempts < LAUNCHES {
+                // It was ending as this client came: the next look finds the next copy, and
+                // nobody needs to hear of this one.
+                self.may_try = true;
+            } else {
+                self.attempts = 0;
+                self.unreachable(not_started(format!(
+                    "the model program closed the pipe before it answered hello: {why}"
+                )));
+            }
+            return;
+        }
+        for entry in self.holds.values() {
+            entry.set(HoldState::Connecting, None);
+        }
+        for subscription in self.subscriptions.values_mut() {
+            subscription.snapshot = false;
+            subscription.feed.send(Status::Unreached(error.clone()));
+        }
+        self.barren = if connection.answered {
+            0
+        } else {
+            self.barren + 1
+        };
+        if self.barren < 2 {
             self.may_try = true;
         } else {
-            self.attempts = 0;
+            self.barren = 0;
             self.unreachable(not_started(format!(
-                "the model program closed the pipe before it answered hello: {why}"
+                "the model program ends each time right after hello: {why}"
             )));
         }
     }
@@ -588,6 +522,7 @@ impl Core {
     /// why, and the client waits for a new fact to try again.
     fn unreachable(&mut self, error: Error) {
         self.may_try = false;
+        self.reaching = Reaching::Idle;
         for ask in self.asks.drain(..) {
             ask.promise.keep(Err(error.clone()));
         }
@@ -624,35 +559,14 @@ impl Core {
     }
 
     fn installation_changed(&mut self) {
-        let _ = self.watch.again();
+        if self.watch.again().is_err() {
+            // Windows took the watch back: make it again, or go on without it.
+            self.watch = self.mode.watch();
+        }
         let now = self.mode.installation();
         if now != self.seen {
             self.seen = now.clone();
             self.installations.retain(|feed| feed.send(now.clone()));
-            self.may_try = true;
-        }
-    }
-
-    /// The installer's mutex ended a wait: it was left by its process, or released.
-    fn setup_ended(&mut self, abandoned: bool) {
-        if let Some(setup) = self.setup.take() {
-            // The wait took the mutex: give it back.
-            win::release_mutex(&setup);
-            if !abandoned {
-                // Its owner released it but may live on: look at it again without waiting on it.
-                self.setup = Some(setup);
-                self.setup_polled = true;
-                return;
-            }
-        }
-        self.may_try = true;
-    }
-
-    /// A look at the installer's mutex, once a second, while it can't be waited for.
-    fn setup_looked_at(&mut self) {
-        if self.setup.is_some() && win::open_mutex(install::SETUP).is_none() {
-            self.setup = None;
-            self.setup_polled = false;
             self.may_try = true;
         }
     }

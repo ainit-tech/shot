@@ -132,6 +132,15 @@ impl Error {
         self.data.as_ref().map(|data| data.kind)
     }
 
+    /// `bad_param`: a parameter isn't taken. `param` is a field at the top of the call or of its
+    /// `request`; the path inside it and the words of what refused are in `detail`.
+    pub fn bad_param(param: &str, detail: impl Into<String>) -> Error {
+        let mut details = Map::new();
+        details.insert("param".into(), param.into());
+        details.insert("detail".into(), detail.into().into());
+        Error::task(ErrorKind::BadParam, format!("{param} isn't taken"), details)
+    }
+
     /// An error the client gives itself, where the model program isn't there to say anything:
     /// `unreached`, `not_installed`, `not_started`, `cancelled`.
     pub fn client(kind: ErrorKind, message: impl Into<String>) -> Error {
@@ -190,6 +199,9 @@ pub enum ErrorKind {
     Unreached,
     NotInstalled,
     NotStarted,
+    /// The client's own: the pipe is served by a process of another account, or not from the
+    /// model program's file. The client sends it nothing.
+    Untrusted,
     /// A kind this client doesn't know: a newer model program said it.
     #[serde(other)]
     Other,
@@ -217,6 +229,9 @@ pub enum Urgency {
 pub enum Device {
     Card,
     Processor,
+    /// A device this client doesn't know: a newer model program said it.
+    #[serde(other)]
+    Other,
 }
 
 /// Where a model is to run, as the person chose in a section Models (`docs/design.md`, 6.5).
@@ -394,6 +409,7 @@ mod tests {
             (ErrorKind::Unreached, "unreached"),
             (ErrorKind::NotInstalled, "not_installed"),
             (ErrorKind::NotStarted, "not_started"),
+            (ErrorKind::Untrusted, "untrusted"),
         ];
         for (kind, name) in names {
             assert_eq!(serde_json::to_value(kind).unwrap(), json!(name));
@@ -451,6 +467,11 @@ mod tests {
         assert!(
             Urgency::Now < Urgency::Quiet && Urgency::Quiet < Urgency::Background,
             "the most urgent sorts first"
+        );
+        assert_eq!(
+            serde_json::from_value::<Device>(json!("npu")).unwrap(),
+            Device::Other,
+            "a device a newer model program names doesn't spoil the answer"
         );
     }
 

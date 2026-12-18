@@ -23,6 +23,7 @@
 
 mod client;
 mod events;
+#[cfg(feature = "fake")]
 pub mod fake;
 pub mod frame;
 mod http;
@@ -34,7 +35,7 @@ mod win;
 pub mod wire;
 
 pub use client::{Call, HoldState, Holding, Mode, Models, Program, Status, View, merge};
-pub use events::{Events, Reply};
+pub use events::{Blocking, Events, Reply};
 pub use installed::Installation;
 pub use tasks::{Adopt, Adopted, Hold, Part, Settings};
 pub use wire::{Device, Error, ErrorKind, Fact, Placement, Reason, Urgency, Want};

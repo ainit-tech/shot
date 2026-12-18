@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Altfel, un joc pe tot ecranul primește placa, iar modelul revine după el.",
     "modelAlsoFor": "Îl folosește și {programs}",
     "modelsStore": "Modelele sunt în {path}: {size} GB, {free} GB liberi pe discul său.",
-    "moveStore": "Mutați…"
+    "moveStore": "Mutați…",
+    "modelCardFailedWaits": "Placa video nu l-a putut rula: modelul așteaptă până se alege alt loc"
   },
   "guide": {
     "start": "Începeți",

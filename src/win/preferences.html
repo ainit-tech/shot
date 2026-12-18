@@ -971,6 +971,7 @@ const TEXT = {
   modelsStore: "The models lie in {path}: {size} GB, {free} GB free on its disk.",
   moveStore: "Move…",
   modelCardFailed: "The graphics card couldn't run it: the processor does",
+  modelCardFailedWaits: "The graphics card couldn't run it: the model waits until another place is chosen",
   pause: "Pause",
   resume: "Resume",
   about: "About",
@@ -1741,7 +1742,10 @@ function renderModel(name, model, wanted, kept, programs) {
   for (const button of $$(`#${name}-device [data-device]`)) {
     button.setAttribute("aria-checked", String(button.dataset.device === (model.device || "auto")));
   }
-  $(`#${name}-device-state`).textContent = model.card_failed && model.device !== "processor" ? t("modelCardFailed") : "";
+  // The card failed the model: "as is best" runs it on the processor, the card as chosen waits.
+  const cardFailed = model.card_failed || (hold.state === "waiting" && fact.reason === "card_failed");
+  $(`#${name}-device-state`).textContent = !cardFailed || model.device === "processor" ? ""
+    : t(model.device === "card" ? "modelCardFailedWaits" : "modelCardFailed");
   renderSwitch(`${name}-keep`, kept);
   renderSwitch(`${name}-games`, !!model.hold_in_games);
   const others = (model.wanted_by || []).filter(id => id !== "ainitShot").map(id => (programs[id] && programs[id].name) || id);

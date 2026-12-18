@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Muidu saab täisekraanil mäng kaardi ja mudel tuleb pärast seda tagasi.",
     "modelAlsoFor": "Kasutab ka: {programs}",
     "modelsStore": "Mudelid asuvad kaustas {path}: {size} GB, selle kettal on vaba {free} GB.",
-    "moveStore": "Teisalda…"
+    "moveStore": "Teisalda…",
+    "modelCardFailedWaits": "Graafikakaart ei suutnud seda käivitada: mudel ootab, kuni valitakse muu koht"
   },
   "guide": {
     "start": "Alusta",

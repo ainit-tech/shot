@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Különben a teljes képernyős játék kapja a kártyát, és a modell utána tér vissza.",
     "modelAlsoFor": "Használja még: {programs}",
     "modelsStore": "A modellek helye: {path}: {size} GB, a lemezén {free} GB szabad.",
-    "moveStore": "Áthelyezés…"
+    "moveStore": "Áthelyezés…",
+    "modelCardFailedWaits": "A videokártya nem tudta futtatni: a modell vár, amíg másik helyet nem választanak"
   },
   "guide": {
     "start": "Kezdés",

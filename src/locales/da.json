@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Ellers får et spil i fuld skærm kortet, og modellen vender tilbage bagefter.",
     "modelAlsoFor": "Bruges også af {programs}",
     "modelsStore": "Modellerne ligger i {path}: {size} GB, {free} GB ledigt på dens disk.",
-    "moveStore": "Flyt…"
+    "moveStore": "Flyt…",
+    "modelCardFailedWaits": "Grafikkortet kunne ikke køre den: modellen venter, til et andet sted vælges"
   },
   "guide": {
     "start": "Kom i gang",

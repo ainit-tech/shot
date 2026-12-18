@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Əks halda tam ekran oyun kartı alır, model isə ondan sonra qayıdır.",
     "modelAlsoFor": "Onu həmçinin istifadə edir: {programs}",
     "modelsStore": "Modellər {path} qovluğundadır: {size} GB, onun diskində {free} GB boşdur.",
-    "moveStore": "Köçür…"
+    "moveStore": "Köçür…",
+    "modelCardFailedWaits": "Qrafik kart onu işlədə bilmədi: başqa yer seçilənə qədər model gözləyir"
   },
   "guide": {
     "start": "Başla",

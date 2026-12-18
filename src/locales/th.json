@@ -423,7 +423,8 @@
     "holdInGamesDesc": "หากปิดไว้ เกมแบบเต็มหน้าจอจะได้การ์ดไป แล้วโมเดลจะกลับมาหลังจากนั้น",
     "modelAlsoFor": "โปรแกรมอื่นที่ใช้ด้วย: {programs}",
     "modelsStore": "โมเดลอยู่ที่ {path}: {size} GB ดิสก์นั้นว่าง {free} GB",
-    "moveStore": "ย้าย…"
+    "moveStore": "ย้าย…",
+    "modelCardFailedWaits": "การ์ดจอรันไม่ได้ โมเดลจะรอจนกว่าจะเลือกที่อื่น"
   },
   "guide": {
     "start": "เริ่มต้น",

@@ -10,6 +10,15 @@ edition = "2024"
 rust-version = "1.95"
 publish = false
 
+[features]
+# The fake model program for the tests of programs: a program's tests turn it on, its builds of
+# release don't carry it.
+fake = []
+
+[[test]]
+name = "client"
+required-features = ["fake"]
+
 [dependencies]
 futures-core = "0.3"
 minisign-verify = "0.3"
@@ -23,6 +32,7 @@ windows = { version = "0.62", features = [
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
+    "Win32_System_Environment",
     "Win32_System_IO",
     "Win32_System_Pipes",
     "Win32_System_Registry",

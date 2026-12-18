@@ -1,9 +1,13 @@
 //! How answers reach a program, with an async runtime or without one. A [`Reply`] is one answer:
 //! a thread waits for it with [`Reply::wait`], a task awaits it as a `Future`. [`Events`] are
-//! many: a thread takes them as a blocking `Iterator`, a task as a `Stream`. A program with a
-//! window and no runtime polls either with a `Waker` of its own that posts a message to its
-//! window, and so never blocks its window's thread.
+//! many: a task takes them as a `Stream`, a thread through [`Events::blocking`], an `Iterator`
+//! that waits. A program with a window and no runtime polls either with a `Waker` of its own
+//! that posts a message to its window, and so never blocks its window's thread.
+//!
+//! `Events` is no `Iterator` itself: `for part in call.parts()` on a runtime's thread would stop
+//! the runtime without a word. Waiting is asked for by name.
 
+use std::any::Any;
 use std::collections::VecDeque;
 use std::fmt;
 use std::future::Future;
@@ -83,16 +87,32 @@ pub(crate) fn promise<V>(read: fn(Value, Vec<u8>) -> Result<V, Error>) -> (Promi
         }),
         changed: Condvar::new(),
     });
-    (Promise { slot: slot.clone() }, Reply { slot, read })
+    (
+        Promise { slot: slot.clone() },
+        Reply {
+            slot,
+            read,
+            _keep: None,
+        },
+    )
 }
 
 /// One answer that will come: wait for it with [`Reply::wait`], or await it.
 pub struct Reply<V> {
     slot: Arc<Slot>,
     read: fn(Value, Vec<u8>) -> Result<V, Error>,
+    /// What keeps the request on its way while the reply waits: the client's link.
+    _keep: Option<Arc<dyn Any + Send + Sync>>,
 }
 
 impl<V> Reply<V> {
+    /// Keeps `keep` while the reply waits: a program that let go of all its other handles
+    /// still gets the answers it waits for.
+    pub(crate) fn keeping(mut self, keep: Arc<dyn Any + Send + Sync>) -> Reply<V> {
+        self._keep = Some(keep);
+        self
+    }
+
     /// Waits for the answer, however long it takes: the model program says when a request
     /// can't be answered, and so does this crate when the model program can't be reached.
     pub fn wait(self) -> Result<V, Error> {
@@ -248,9 +268,8 @@ pub(crate) fn events<T>() -> (Feed<T>, Events<T>) {
     )
 }
 
-/// Events in the order they came: a blocking `Iterator` for a thread, a `Stream` for a task.
-/// They end once no more can come. With a runtime's `StreamExt` in scope, `next` names both
-/// traits: call it as `StreamExt::next(&mut events)`.
+/// Events in the order they came: a `Stream` for a task, [`Events::blocking`] for a thread. They
+/// end once no more can come.
 pub struct Events<T> {
     shared: Arc<Shared<T>>,
     on_drop: Option<Box<dyn FnOnce() + Send + Sync>>,
@@ -294,13 +313,15 @@ impl<T> Events<T> {
         let state = self.shared.lock();
         state.ended && state.queue.is_empty()
     }
-}
 
-impl<T> Iterator for Events<T> {
-    type Item = T;
+    /// The events for a thread that may wait: an `Iterator` whose `next` waits for the next one
+    /// and gives nothing once no more will come. Never on a runtime's thread.
+    pub fn blocking(&mut self) -> Blocking<'_, T> {
+        Blocking { events: self }
+    }
 
     /// Waits for the next one; nothing once no more will come.
-    fn next(&mut self) -> Option<T> {
+    fn wait_next(&mut self) -> Option<T> {
         let mut state = self.shared.lock();
         loop {
             if let Some(value) = state.queue.pop_front() {
@@ -315,6 +336,19 @@ impl<T> Iterator for Events<T> {
                 .wait(state)
                 .unwrap_or_else(PoisonError::into_inner);
         }
+    }
+}
+
+/// [`Events`] taken by a thread that waits for each: see [`Events::blocking`].
+pub struct Blocking<'a, T> {
+    events: &'a mut Events<T>,
+}
+
+impl<T> Iterator for Blocking<'_, T> {
+    type Item = T;
+
+    fn next(&mut self) -> Option<T> {
+        self.events.wait_next()
     }
 }
 
@@ -421,7 +455,7 @@ mod tests {
                 assert!(feed.send(number));
             }
         });
-        let got: Vec<i32> = (&mut events).collect();
+        let got: Vec<i32> = events.blocking().collect();
         feeder.join().unwrap();
         assert_eq!(got, (0..100).collect::<Vec<_>>());
         assert!(events.is_ended());

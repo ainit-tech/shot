@@ -423,7 +423,8 @@
     "holdInGamesDesc": "אחרת משחק במסך מלא מקבל את הכרטיס, והמודל חוזר אחריו.",
     "modelAlsoFor": "משתמשים בו גם: {programs}",
     "modelsStore": "המודלים נמצאים ב-{path}: {size} GB, בדיסק שלו פנויים {free} GB.",
-    "moveStore": "העברה…"
+    "moveStore": "העברה…",
+    "modelCardFailedWaits": "כרטיס המסך לא הצליח להריץ אותו: המודל ממתין עד שייבחר מקום אחר"
   },
   "guide": {
     "start": "התחלה",

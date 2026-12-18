@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Jika tidak, permainan skrin penuh mendapat kad itu, dan model kembali selepas itu.",
     "modelAlsoFor": "Turut digunakan oleh {programs}",
     "modelsStore": "Model berada dalam {path}: {size} GB, {free} GB kosong pada cakeranya.",
-    "moveStore": "Alihkan…"
+    "moveStore": "Alihkan…",
+    "modelCardFailedWaits": "Kad grafik tidak dapat menjalankannya: model menunggu sehingga tempat lain dipilih"
   },
   "guide": {
     "start": "Mula",

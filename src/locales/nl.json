@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Anders krijgt een spel op volledig scherm de kaart, en komt het model daarna terug.",
     "modelAlsoFor": "Ook gebruikt door {programs}",
     "modelsStore": "De modellen staan in {path}: {size} GB, {free} GB vrij op de schijf.",
-    "moveStore": "Verplaatsen…"
+    "moveStore": "Verplaatsen…",
+    "modelCardFailedWaits": "De videokaart kon het niet uitvoeren: het model wacht tot er een andere plek wordt gekozen"
   },
   "guide": {
     "start": "Beginnen",

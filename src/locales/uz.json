@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Aks holda toʻliq ekranli oʻyin kartani oladi, model esa undan keyin qaytadi.",
     "modelAlsoFor": "Undan yana foydalanadi: {programs}",
     "modelsStore": "Modellar {path} papkasida: {size} GB, uning diskida {free} GB boʻsh.",
-    "moveStore": "Koʻchirish…"
+    "moveStore": "Koʻchirish…",
+    "modelCardFailedWaits": "Videokarta uni ishga tushira olmadi: boshqa joy tanlanmaguncha model kutadi"
   },
   "guide": {
     "start": "Boshlash",

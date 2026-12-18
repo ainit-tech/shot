@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Aksi hâlde tam ekran oyun kartı alır, model de ondan sonra geri gelir.",
     "modelAlsoFor": "Bunu kullanan diğer programlar: {programs}",
     "modelsStore": "Modeller {path} konumunda: {size} GB, diskinde {free} GB boş.",
-    "moveStore": "Taşı…"
+    "moveStore": "Taşı…",
+    "modelCardFailedWaits": "Ekran kartı onu çalıştıramadı: başka bir yer seçilene kadar model bekler"
   },
   "guide": {
     "start": "Başla",

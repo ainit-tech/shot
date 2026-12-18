@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Inače igra preko cijelog zaslona dobiva karticu, a model se vraća nakon nje.",
     "modelAlsoFor": "Koristi ga i {programs}",
     "modelsStore": "Modeli su u {path}: {size} GB, na njegovom disku slobodno je {free} GB.",
-    "moveStore": "Premjesti…"
+    "moveStore": "Premjesti…",
+    "modelCardFailedWaits": "Grafička kartica ga nije mogla pokrenuti: model čeka dok se ne odabere drugo mjesto"
   },
   "guide": {
     "start": "Započni",

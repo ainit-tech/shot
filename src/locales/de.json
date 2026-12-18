@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Sonst bekommt ein Spiel im Vollbild die Karte, und das Modell kommt danach zurück.",
     "modelAlsoFor": "Auch genutzt von {programs}",
     "modelsStore": "Die Modelle liegen in {path}: {size} GB, auf dem Datenträger sind {free} GB frei.",
-    "moveStore": "Verschieben…"
+    "moveStore": "Verschieben…",
+    "modelCardFailedWaits": "Die Grafikkarte konnte es nicht ausführen: Das Modell wartet, bis ein anderer Ort gewählt wird"
   },
   "guide": {
     "start": "Los geht’s",

@@ -16,7 +16,7 @@ edition = "2024"
 [dependencies]
 # The client of ainit Models, the program that runs the models of all our programs: the model of
 # blocks and OpenAI Privacy Filter run there, and the program asks it for their tasks. A copy of
-# client/ of ainit-tech/models at its commit 22f4aaf, under MIT.
+# client/ of ainit-tech/models at its commit b106fd4, under MIT.
 ainit-models-client = { path = "vendor/ainit-models-client" }
 # Checks the signature of the description of the latest release (decision 13).
 minisign-verify = "0.3.0"
@@ -36,6 +36,10 @@ webview2-com = "0.39.1"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Media_Ocr", "Graphics_Imaging", "Security_Cryptography", "Storage_Streams", "Foundation_Collections", "Globalization", "System_UserProfile", "Win32_Media_MediaFoundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_System_Com_StructuredStorage", "Win32_System_Variant"] }
 windows-core = "0.62"
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Input_Ime", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_System_LibraryLoader", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Diagnostics_Debug", "Win32_Security", "Win32_UI_Controls_Dialogs", "Win32_System_Registry", "Win32_System_Com", "Win32_System_SystemInformation", "Win32_System_Console", "Win32_Networking_WinHttp", "Win32_Globalization", "Win32_Media_Audio"] }
+
+# The tests talk to the fake model program of the client of ainit Models.
+[dev-dependencies]
+ainit-models-client = { path = "vendor/ainit-models-client", features = ["fake"] }
 
 # The program redraws whole screens of pixels, which unoptimized code does too slowly to use
 # even while it is being developed.

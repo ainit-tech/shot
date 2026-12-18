@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Annars får ett spel i helskärm kortet, och modellen kommer tillbaka efteråt.",
     "modelAlsoFor": "Används även av {programs}",
     "modelsStore": "Modellerna ligger i {path}: {size} GB, {free} GB ledigt på dess disk.",
-    "moveStore": "Flytta…"
+    "moveStore": "Flytta…",
+    "modelCardFailedWaits": "Grafikkortet kunde inte köra den: modellen väntar tills en annan plats väljs"
   },
   "guide": {
     "start": "Kom igång",

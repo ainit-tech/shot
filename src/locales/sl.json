@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Sicer kartico dobi igra v celozaslonskem načinu, model pa se vrne po njej.",
     "modelAlsoFor": "Uporablja ga tudi {programs}",
     "modelsStore": "Modeli so v {path}: {size} GB, na njegovem disku je prostih {free} GB.",
-    "moveStore": "Premakni …"
+    "moveStore": "Premakni …",
+    "modelCardFailedWaits": "Grafična kartica ga ni mogla pognati: model čaka, da izberete drugo mesto"
   },
   "guide": {
     "start": "Začni",

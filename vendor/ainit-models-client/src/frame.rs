@@ -42,8 +42,20 @@ impl Frame {
 
 /// Writes a message as one line and its bytes after it. The count of the bytes goes into
 /// `attached` of its `params` or its `result`, whichever of them it has; a message with bytes and
-/// neither is refused, and so is one that names `attached` itself, which only this writes.
+/// neither is refused, and so is one that names `attached` itself, which only this writes. All is
+/// checked before a byte is written: a refused frame leaves the pipe as it was.
 pub fn write(to: &mut impl Write, frame: &Frame) -> io::Result<()> {
+    let line = encode(frame)?;
+    to.write_all(&line)?;
+    to.write_all(&frame.attached)?;
+    to.flush()
+}
+
+/// The line of a frame, with its `\n`, or why the frame can't go: it names `attached` itself, its
+/// bytes have no `params` or `result` to be counted in, or it is past the limits — a line longer
+/// than [`MOST_LINE`], more bytes than [`MOST_ATTACHED`]. Such a frame is the sender's mistake, not
+/// the pipe's.
+pub fn encode(frame: &Frame) -> io::Result<Vec<u8>> {
     let mut message = frame.message.clone();
     if let Some(place) = body_mut(&mut message) {
         if place.contains_key(ATTACHED) {
@@ -64,10 +76,11 @@ pub fn write(to: &mut impl Write, frame: &Frame) -> io::Result<()> {
     }
     // serde_json escapes every control character in a string, so the line has no `\n` but its end.
     let mut line = serde_json::to_vec(&message).map_err(|error| invalid(&error.to_string()))?;
+    if line.len() > MOST_LINE {
+        return Err(invalid("a line longer than any message may be"));
+    }
     line.push(b'\n');
-    to.write_all(&line)?;
-    to.write_all(&frame.attached)?;
-    to.flush()
+    Ok(line)
 }
 
 /// Reads the next message and its bytes, or nothing where the other end closed between messages.
@@ -291,6 +304,14 @@ mod tests {
         assert_eq!(
             read(&mut Cursor::new(not_a_count)).unwrap_err().kind(),
             io::ErrorKind::InvalidData
+        );
+        let long = Frame::new(
+            json!({"jsonrpc": "2.0", "id": 1, "method": "call", "params": {"text": "x".repeat(MOST_LINE)}}),
+        );
+        assert_eq!(
+            encode(&long).unwrap_err().kind(),
+            io::ErrorKind::InvalidData,
+            "a line past the limit isn't written"
         );
         let endless = vec![b' '; MOST_LINE + 2];
         assert_eq!(

@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::wire::{Device, Error, ErrorKind, Placement, Urgency, Whose};
+use crate::wire::{Device, Error, Placement, Urgency, Whose};
 
 /// What every call says besides its task's own fields.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -119,10 +119,7 @@ fn with_manner(task: &str, manner: &Manner, mut params: Map<String, Value>) -> V
 }
 
 fn bad_param(param: &str, detail: impl Into<String>) -> Error {
-    let mut details = Map::new();
-    details.insert("param".into(), param.into());
-    details.insert("detail".into(), detail.into().into());
-    Error::task(ErrorKind::BadParam, "the call isn't made right", details)
+    Error::bad_param(param, detail)
 }
 
 /// What every answer says besides its task's fields: which model answered, where, and how long
@@ -675,6 +672,7 @@ pub enum Adopted {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::wire::ErrorKind;
 
     #[test]
     fn a_call_names_its_task_and_its_manner() {

@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Ellers får et spill i fullskjerm kortet, og modellen kommer tilbake etterpå.",
     "modelAlsoFor": "Brukes også av {programs}",
     "modelsStore": "Modellene ligger i {path}: {size} GB, {free} GB ledig på disken.",
-    "moveStore": "Flytt…"
+    "moveStore": "Flytt…",
+    "modelCardFailedWaits": "Skjermkortet kunne ikke kjøre den: modellen venter til et annet sted velges"
   },
   "guide": {
     "start": "Kom i gang",

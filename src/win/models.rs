@@ -599,9 +599,9 @@ pub fn install() {
     if lock(&INSTALL)["state"].as_str().is_some_and(|state| !["failed", "installed"].contains(&state)) {
         return;
     }
-    let steps = models.install();
+    let mut steps = models.install();
     thread::spawn(move || {
-        for step in steps {
+        for step in steps.blocking() {
             *lock(&INSTALL) = step_json(&step);
             tell(0);
         }
@@ -709,6 +709,8 @@ fn hold_json(hold: &HoldState) -> Value {
     let device = |device: &Device| match device {
         Device::Card => "card",
         Device::Processor => "processor",
+        // A device a newer ainit Models knows.
+        Device::Other => "other",
     };
     match hold {
         HoldState::Connecting => json!({ "state": "connecting" }),

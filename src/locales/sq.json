@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Përndryshe karta i jepet lojës në ekran të plotë, dhe modeli kthehet pas saj.",
     "modelAlsoFor": "E përdor edhe {programs}",
     "modelsStore": "Modelet janë në {path}: {size} GB, {free} GB të lira në diskun e tij.",
-    "moveStore": "Zhvendos…"
+    "moveStore": "Zhvendos…",
+    "modelCardFailedWaits": "Karta grafike nuk mundi ta ekzekutojë: modeli pret derisa të zgjidhet një vend tjetër"
   },
   "guide": {
     "start": "Fillo",

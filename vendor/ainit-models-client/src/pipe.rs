@@ -29,7 +29,7 @@ use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 use windows::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId,
     GetNamedPipeServerProcessId, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
-    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT, WaitNamedPipeW,
+    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
 };
 use windows::Win32::System::Threading::{
     GetCurrentProcessId, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -76,6 +76,26 @@ pub enum Server {
     ThisProcess,
 }
 
+/// What opening a pipe found.
+#[derive(Debug)]
+pub enum Opened {
+    Pipe(Pipe),
+    /// Nobody serves the name, or its server is closing it as it ends.
+    Absent,
+    /// Every instance serves a client: the server makes the next one soon.
+    Busy,
+}
+
+impl Opened {
+    /// The pipe, if one was opened.
+    pub fn pipe(self) -> Option<Pipe> {
+        match self {
+            Opened::Pipe(pipe) => Some(pipe),
+            Opened::Absent | Opened::Busy => None,
+        }
+    }
+}
+
 /// One end of a pipe, which one thread may read while another writes.
 #[derive(Debug)]
 pub struct Pipe {
@@ -102,11 +122,11 @@ impl Pipe {
         })
     }
 
-    /// Opens the pipe of this name as a client, or gives nothing if nobody serves it. While all
-    /// its instances are taken, waits for the server to make the next one.
-    pub fn open(name: &str) -> io::Result<Option<Pipe>> {
+    /// Opens the pipe of this name as a client. Nothing waits here: an absent or busy pipe is
+    /// said, and the caller decides what to wait for.
+    pub fn open(name: &str) -> io::Result<Opened> {
         let name = wide(name);
-        loop {
+        {
             // SAFETY: the name ends with its zero. The server may know who connected, but never
             // act as this account: SECURITY_IDENTIFICATION.
             let opened = unsafe {
@@ -121,7 +141,7 @@ impl Pipe {
                 )
             };
             let error = match Handle::made(opened) {
-                Ok(handle) => return Pipe::wrap(handle, false).map(Some),
+                Ok(handle) => return Pipe::wrap(handle, false).map(Opened::Pipe),
                 Err(error) => error,
             };
             match error.raw_os_error() {
@@ -131,15 +151,10 @@ impl Pipe {
                         || code == ERROR_PIPE_NOT_CONNECTED.0 as i32
                         || code == ERROR_NO_DATA.0 as i32 =>
                 {
-                    return Ok(None);
+                    Ok(Opened::Absent)
                 }
-                // Each instance serves a client: the server makes the next one. Wait for it, or
-                // for a second, and look again; a gone server makes the name not found.
-                Some(code) if code == ERROR_PIPE_BUSY.0 as i32 => {
-                    // SAFETY: as above.
-                    let _ = unsafe { WaitNamedPipeW(PCWSTR(name.as_ptr()), 1000) };
-                }
-                _ => return Err(error),
+                Some(code) if code == ERROR_PIPE_BUSY.0 as i32 => Ok(Opened::Busy),
+                _ => Err(error),
             }
         }
     }
@@ -478,7 +493,10 @@ mod tests {
 
     #[test]
     fn nobody_serves_a_name_nobody_took() {
-        assert!(Pipe::open(&unique_name()).unwrap().is_none());
+        assert!(matches!(
+            Pipe::open(&unique_name()).unwrap(),
+            Opened::Absent
+        ));
     }
 
     #[test]
@@ -504,7 +522,7 @@ mod tests {
             writer.join().unwrap();
             assert!(got.iter().all(|byte| *byte == 2));
         });
-        let client = Arc::new(Pipe::open(&name).unwrap().unwrap());
+        let client = Arc::new(Pipe::open(&name).unwrap().pipe().unwrap());
         client.check_server(&Server::ThisProcess).unwrap();
         let writer = {
             let client = client.clone();
@@ -527,7 +545,7 @@ mod tests {
     fn closing_ends_a_read_that_waits() {
         let name = unique_name();
         let listener = Listener::bind(&name).unwrap();
-        let client = Arc::new(Pipe::open(&name).unwrap().unwrap());
+        let client = Arc::new(Pipe::open(&name).unwrap().pipe().unwrap());
         let _server = listener.accept().unwrap().unwrap();
         let reader = {
             let client = client.clone();
@@ -546,7 +564,7 @@ mod tests {
     fn a_client_refuses_a_server_that_isnt_the_one_expected() {
         let name = unique_name();
         let listener = Listener::bind(&name).unwrap();
-        let client = Pipe::open(&name).unwrap().unwrap();
+        let client = Pipe::open(&name).unwrap().pipe().unwrap();
         let _server = listener.accept().unwrap().unwrap();
         let elsewhere = std::env::temp_dir().join("models.exe");
         let refused = client.check_server(&Server::Exe(elsewhere)).unwrap_err();
@@ -566,6 +584,6 @@ mod tests {
         thread::sleep(std::time::Duration::from_millis(50));
         listener.stop();
         assert!(waiting.join().unwrap().unwrap().is_none());
-        assert!(Pipe::open(&name).unwrap().is_none());
+        assert!(matches!(Pipe::open(&name).unwrap(), Opened::Absent));
     }
 }

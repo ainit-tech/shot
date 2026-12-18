@@ -3,6 +3,7 @@
 //! and the answers to all of them.
 
 use std::collections::BTreeSet;
+use std::io::Write;
 
 use serde_json::{Value, json};
 
@@ -14,9 +15,10 @@ use crate::tasks::Part;
 use crate::wire::{Error, ErrorKind, Message, Want};
 
 impl Core {
-    /// Sends a request on the connection and notes what waits for its answer. A pipe that
-    /// doesn't take it is lost; what waited then fails as `unreached`, and a call goes again on
-    /// the next connection, as the model program never saw it.
+    /// Sends a request on the connection and notes what waits for its answer. A request that
+    /// can't be a frame is refused alone, as `bad_param`: the pipe goes on. A pipe that doesn't
+    /// take a frame is ended by its reader once all that came on it is read; the request waits for
+    /// the next connection, as the model program never had it whole.
     pub(super) fn request(
         &mut self,
         method: &'static str,
@@ -28,6 +30,10 @@ impl Core {
             self.not_sent(method, params, attached, awaiting);
             return;
         };
+        if connection.unwritable {
+            self.not_sent(method, params, attached, awaiting);
+            return;
+        }
         let id = connection.next_id;
         connection.next_id += 1;
         let message = Message::Request {
@@ -37,7 +43,23 @@ impl Core {
         }
         .to_value();
         let frame = Frame::with(message, attached);
-        match frame::write(&mut &*connection.pipe, &frame) {
+        let line = match frame::encode(&frame) {
+            Ok(line) => line,
+            Err(error) => {
+                let param = if frame.attached.is_empty() {
+                    "request"
+                } else {
+                    "attached"
+                };
+                self.refuse(awaiting, Error::bad_param(param, error.to_string()));
+                return;
+            }
+        };
+        let mut pipe = &*connection.pipe;
+        match pipe
+            .write_all(&line)
+            .and_then(|()| pipe.write_all(&frame.attached))
+        {
             Ok(()) => {
                 if let Awaiting::Ask { number, .. } = &awaiting
                     && *number != 0
@@ -46,8 +68,8 @@ impl Core {
                 }
                 connection.waiting.insert(id, awaiting);
             }
-            Err(error) => {
-                self.lost(format!("the pipe doesn't take a message: {error}"));
+            Err(_) => {
+                connection.unwritable = true;
                 let Frame {
                     mut message,
                     attached,
@@ -93,21 +115,49 @@ impl Core {
         }
     }
 
+    /// What waited for a request that can't go at all hears why.
+    fn refuse(&mut self, awaiting: Awaiting, error: Error) {
+        match awaiting {
+            Awaiting::Ask { promise, .. } => promise.keep(Err(error)),
+            Awaiting::Hold(number) => {
+                if let Some(entry) = self.holds.get(&number) {
+                    entry.set(HoldState::Refused(error), None);
+                }
+            }
+            Awaiting::Wants(batch) => self.batch_answered(batch, Err(error)),
+            // The client's own requests always fit a frame.
+            Awaiting::Hello | Awaiting::Status(_) | Awaiting::Nothing => {}
+        }
+    }
+
     pub(super) fn notice(&mut self, method: &'static str, params: Value) {
         let Some(connection) = self.connection.as_mut() else {
             return;
         };
+        if connection.unwritable {
+            return;
+        }
         let message = Message::Notice {
             method: method.into(),
             params,
         };
-        if let Err(error) = frame::write(&mut &*connection.pipe, &Frame::new(message.to_value())) {
-            self.lost(format!("the pipe doesn't take a message: {error}"));
+        if frame::write(&mut &*connection.pipe, &Frame::new(message.to_value())).is_err() {
+            connection.unwritable = true;
         }
     }
 
     pub(super) fn send_ask(&mut self, ask: Ask) {
-        if !self.greeted() {
+        let refused = self
+            .connection
+            .as_ref()
+            .and_then(|connection| connection.refused.clone());
+        if let Some(refusal) = refused {
+            // The model program doesn't take this client's api: only its update may go.
+            if ask.method != "update" {
+                ask.promise.keep(Err(refusal));
+                return;
+            }
+        } else if !self.writable() {
             self.asks.push_back(ask);
             return;
         }
@@ -158,7 +208,13 @@ impl Core {
             }
         }
         self.wants = Some(unique);
-        if self.greeted() {
+        let refused = self
+            .connection
+            .as_ref()
+            .and_then(|connection| connection.refused.clone());
+        if let Some(refusal) = refused {
+            promise.keep(Err(refusal));
+        } else if self.writable() {
             self.send_wants(vec![promise]);
         } else {
             // The next hello names them.
@@ -193,7 +249,8 @@ impl Core {
             }
             return;
         }
-        let batch = self.generation * 1_000_000 + self.batches.len() as u64 + 1;
+        let batch = self.next_batch;
+        self.next_batch += 1;
         self.batches.insert(
             batch,
             Batch {
@@ -244,9 +301,6 @@ impl Core {
             return;
         };
         if let Some(server) = entry.server {
-            if let Some(connection) = self.connection.as_mut() {
-                connection.server_holds.remove(&server);
-            }
             self.request(
                 "release",
                 json!({ "hold": server }),
@@ -283,7 +337,7 @@ impl Core {
 
     /// Subscribes the connection to what the client needs, if that changed or `again`.
     pub(super) fn subscribe(&mut self, again: bool) {
-        if !self.greeted() {
+        if !self.writable() {
             return;
         }
         let wanted = self.wanted_keys();
@@ -327,6 +381,11 @@ impl Core {
                 else {
                     return;
                 };
+                if !matches!(awaiting, Awaiting::Hello)
+                    && let Some(connection) = self.connection.as_mut()
+                {
+                    connection.answered = true;
+                }
                 self.answered(awaiting, outcome.map(|result| (result, frame.attached)));
             }
             Message::Notice { method, params } if method == "call.part" => {
@@ -354,11 +413,17 @@ impl Core {
     pub(super) fn answered(&mut self, awaiting: Awaiting, outcome: Outcome) {
         match awaiting {
             Awaiting::Hello => self.hello_answered(outcome.map(|(result, _)| result)),
-            Awaiting::Status(covers) => {
-                if let Ok((snapshot, _)) = outcome {
-                    self.snapshot_came(snapshot, &covers);
+            Awaiting::Status(covers) => match outcome {
+                Ok((snapshot, _)) => self.snapshot_came(snapshot, &covers),
+                Err(error) => {
+                    // The subscriptions this answer was for hear why no snapshot comes.
+                    for subscription in self.subscriptions.values() {
+                        if !subscription.snapshot {
+                            subscription.feed.send(Status::Unreached(error.clone()));
+                        }
+                    }
                 }
-            }
+            },
             Awaiting::Hold(number) => self.hold_answered(number, outcome.map(|(result, _)| result)),
             Awaiting::Wants(batch) => self.batch_answered(batch, outcome.map(|_| ())),
             Awaiting::Ask {
@@ -378,18 +443,42 @@ impl Core {
     }
 
     pub(super) fn hello_answered(&mut self, outcome: Result<Value, Error>) {
-        if let Err(error) = outcome {
-            // The model program refused this client: `api_unsupported`. Nothing goes on the pipe.
-            self.close();
-            self.unreachable(error);
-            return;
-        }
+        let refusal = match outcome {
+            Ok(_) => None,
+            Err(error) if error.kind() == Some(ErrorKind::ApiUnsupported) => Some(error),
+            Err(error) => {
+                self.close();
+                self.unreachable(error);
+                return;
+            }
+        };
         let Some(connection) = self.connection.as_mut() else {
             return;
         };
         connection.greeted = true;
+        self.launches = 0;
+        self.attempts = 0;
+        if let Some(refusal) = refusal {
+            // Only `update` goes on this connection (`docs/protocol.md`, section 3): the rest hears
+            // why, and the client waits for a new fact.
+            connection.refused = Some(refusal.clone());
+            for promise in self.wants_waiting.drain(..) {
+                promise.keep(Err(refusal.clone()));
+            }
+            for entry in self.holds.values() {
+                entry.set(HoldState::Unreached(refusal.clone()), None);
+            }
+            for subscription in self.subscriptions.values_mut() {
+                subscription.snapshot = false;
+                subscription.feed.send(Status::Unreached(refusal.clone()));
+            }
+            self.may_try = false;
+            for ask in std::mem::take(&mut self.asks) {
+                self.send_ask(ask);
+            }
+            return;
+        }
         connection.delivered = connection.hello_wants.take();
-        self.setup_polled = false;
         let promises = std::mem::take(&mut self.wants_waiting);
         if self.wants.is_some() && connection.delivered != self.wants {
             // Named again while the hello was on its way.
@@ -404,7 +493,7 @@ impl Core {
             self.send_hold(number);
         }
         self.subscribe(true);
-        while self.greeted() {
+        while self.writable() {
             let Some(ask) = self.asks.pop_front() else {
                 break;
             };
@@ -443,10 +532,7 @@ impl Core {
             );
             return;
         };
-        entry.server = Some(server.clone());
-        if let Some(connection) = self.connection.as_mut() {
-            connection.server_holds.insert(server, number);
-        }
+        entry.server = Some(server);
         self.refresh_holds();
     }
 

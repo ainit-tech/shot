@@ -423,7 +423,8 @@
     "holdInGamesDesc": "W przeciwnym razie gra na pełnym ekranie dostaje kartę, a model wraca po niej.",
     "modelAlsoFor": "Używa go też: {programs}",
     "modelsStore": "Modele są w {path}: {size} GB, na jego dysku wolne {free} GB.",
-    "moveStore": "Przenieś…"
+    "moveStore": "Przenieś…",
+    "modelCardFailedWaits": "Karta graficzna nie mogła go uruchomić: model czeka, aż wybierzesz inne miejsce"
   },
   "guide": {
     "start": "Rozpocznij",

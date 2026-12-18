@@ -423,7 +423,8 @@
     "holdInGamesDesc": "끄면 전체 화면 게임이 카드를 쓰고, 게임이 끝난 뒤 모델이 돌아옵니다.",
     "modelAlsoFor": "함께 쓰는 프로그램: {programs}",
     "modelsStore": "모델 위치: {path} · {size}GB, 해당 디스크 여유 공간 {free}GB.",
-    "moveStore": "옮기기…"
+    "moveStore": "옮기기…",
+    "modelCardFailedWaits": "그래픽 카드에서 실행할 수 없어 다른 위치를 고를 때까지 모델이 기다립니다"
   },
   "guide": {
     "start": "시작",

@@ -178,7 +178,9 @@ pub struct Notice {
 
 struct Connection {
     number: u64,
-    pipe: Arc<Pipe>,
+    /// The pipe while the connection lives: a break takes it, so that the name goes even while
+    /// a test still holds a request of the connection.
+    pipe: Mutex<Option<Arc<Pipe>>>,
     writing: Mutex<()>,
     /// The keys of `status` it hears: nothing if none, `Some(None)` for all.
     subscribed: Mutex<Option<Option<BTreeSet<String>>>>,
@@ -187,8 +189,25 @@ struct Connection {
 impl Connection {
     fn send(&self, message: Value, attached: Vec<u8>) {
         let _writing = lock(&self.writing);
-        // A client gone is a client gone: the test sees it in what comes next.
-        let _ = frame::write(&mut &*self.pipe, &Frame::with(message, attached));
+        self.write(message, attached);
+    }
+
+    /// Writes under a writing lock the caller holds. A client gone is a client gone: the test
+    /// sees it in what comes next.
+    fn write(&self, message: Value, attached: Vec<u8>) {
+        let pipe = lock(&self.pipe).clone();
+        if let Some(pipe) = pipe {
+            let _ = frame::write(&mut &*pipe, &Frame::with(message, attached));
+        }
+    }
+
+    /// Breaks the connection: its pipe closes now, whoever holds the connection.
+    fn break_off(&self) {
+        // Taken out first: the lock isn't held while the pipe closes.
+        let pipe = lock(&self.pipe).take();
+        if let Some(pipe) = pipe {
+            pipe.close();
+        }
     }
 }
 
@@ -346,7 +365,10 @@ impl Fake {
     /// Changes the state by a merge patch and sends the change to every subscribed client, as
     /// much of it as each subscribed to.
     pub fn change(&self, patch: Value) {
-        merge(&mut lock(&self.inner.state), &patch);
+        // Under the state's lock while it is sent: a subscription answered meanwhile has the
+        // change either in its snapshot or in what follows it.
+        let mut state = lock(&self.inner.state);
+        merge(&mut state, &patch);
         for connection in lock(&self.inner.connections).iter() {
             let subscribed = lock(&connection.subscribed).clone();
             let Some(only) = subscribed else {
@@ -369,6 +391,7 @@ impl Fake {
                 );
             }
         }
+        drop(state);
     }
 
     /// How many clients are connected now.
@@ -390,7 +413,7 @@ impl Fake {
         let broken: Vec<u64> = lock(&self.inner.connections)
             .iter()
             .map(|connection| {
-                connection.pipe.close();
+                connection.break_off();
                 connection.number
             })
             .collect();
@@ -472,7 +495,7 @@ fn accept(inner: &Arc<Inner>, listener: &Listener) {
     while let Ok(Some(pipe)) = listener.accept() {
         let connection = Arc::new(Connection {
             number: inner.numbers.fetch_add(1, Ordering::Relaxed),
-            pipe,
+            pipe: Mutex::new(Some(pipe)),
             writing: Mutex::new(()),
             subscribed: Mutex::new(None),
         });
@@ -487,11 +510,17 @@ fn accept(inner: &Arc<Inner>, listener: &Listener) {
 }
 
 fn serve(inner: &Inner, connection: &Arc<Connection>) {
-    let mut reader = BufReader::new(&*connection.pipe);
-    while let Ok(Some(frame)) = frame::read(&mut reader) {
-        came(inner, connection, frame);
+    // Taken out first: a lock held in the condition would be held while it reads, and an answer
+    // written meanwhile would wait for it for ever.
+    let pipe = lock(&connection.pipe).clone();
+    if let Some(pipe) = pipe {
+        let mut reader = BufReader::new(&*pipe);
+        while let Ok(Some(frame)) = frame::read(&mut reader) {
+            came(inner, connection, frame);
+        }
     }
-    connection.pipe.close();
+    // The pipe goes before the connection does: the name is free once it is gone.
+    connection.break_off();
     lock(&inner.connections).retain(|other| !Arc::ptr_eq(other, connection));
     inner.notify();
 }
@@ -516,7 +545,10 @@ fn came(inner: &Inner, connection: &Arc<Connection>, frame: Frame) {
                         .map(str::to_owned)
                         .collect()
                 });
-            let state = lock(&inner.state).clone();
+            // The state's lock is held until the answer is written: a change waits for it, and
+            // goes after the snapshot it isn't in.
+            let state_lock = lock(&inner.state);
+            let state = state_lock.clone();
             let snapshot = match (&state, &only) {
                 (_, _) if off => json!({}),
                 (Value::Object(state), Some(only)) => Value::Object(
@@ -536,8 +568,9 @@ fn came(inner: &Inner, connection: &Arc<Connection>, frame: Frame) {
                     id,
                     outcome: Ok(snapshot),
                 };
-                let _ = frame::write(&mut &*connection.pipe, &Frame::new(answer.to_value()));
+                connection.write(answer.to_value(), Vec::new());
             }
+            drop(state_lock);
             lock(&inner.came).subscriptions.push_back(params);
             inner.notify();
         }

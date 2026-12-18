@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
@@ -14,6 +14,7 @@ use std::{env, fmt, thread};
 use serde_json::{Map, Value, json};
 
 use crate::events::{Events, Feed, Promise, Reply, events, promise};
+#[cfg(feature = "fake")]
 use crate::fake::Address;
 use crate::frame::Frame;
 use crate::install;
@@ -58,7 +59,9 @@ pub enum Mode {
     Installed,
     /// The trial one: `AINIT_MODELS_EXE` names its `models.exe`.
     Trial,
-    /// The fake one of a test: [`Fake::mode`](crate::fake::Fake::mode).
+    /// The fake one of a test: [`Fake::mode`](crate::fake::Fake::mode). With the feature `fake`
+    /// only, which a program's tests turn on.
+    #[cfg(feature = "fake")]
     Fake(Address),
 }
 
@@ -67,6 +70,7 @@ impl Mode {
         match self {
             Mode::Installed => installed::recorded(),
             Mode::Trial => installed::trial(&trial_exe()?),
+            #[cfg(feature = "fake")]
             Mode::Fake(address) => address.installation(),
         }
     }
@@ -78,6 +82,7 @@ impl Mode {
                 Some(folder) => Watch::folder(folder),
                 None => Ok(Watch::Nothing),
             },
+            #[cfg(feature = "fake")]
             Mode::Fake(address) => Ok(address.watch()),
         };
         // Without a watch, the client learns of an installation by the next call or hold.
@@ -200,7 +205,7 @@ impl HoldState {
                 device: entry
                     .get("device")
                     .and_then(|device| serde_json::from_value(device.clone()).ok())
-                    .unwrap_or(Device::Processor),
+                    .unwrap_or(Device::Other),
                 window: entry.get("window").and_then(Value::as_u64),
                 slots: entry.get("slots").and_then(Value::as_u64),
             },
@@ -263,14 +268,6 @@ impl Queue {
 
     fn take(&self) -> VecDeque<Command> {
         std::mem::take(&mut *self.commands.lock().unwrap_or_else(PoisonError::into_inner))
-    }
-
-    fn stop_asked(&self) -> bool {
-        self.commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .iter()
-            .any(|command| matches!(command, Command::Stop))
     }
 }
 
@@ -337,7 +334,7 @@ impl Models {
     pub fn wants(&self, wants: &[Want]) -> Reply<()> {
         let (promise, reply) = promise(|_, _| Ok(()));
         self.link.send(Command::Wants(wants.to_vec(), promise));
-        reply
+        reply.keeping(self.link.clone())
     }
 
     /// Holds a model for a task: it stays loaded while the handle lives, and the client holds it
@@ -422,6 +419,7 @@ impl Models {
             link: self.link.clone(),
             number,
             settled: false,
+            cancelled: AtomicBool::new(false),
         }
     }
 
@@ -480,7 +478,8 @@ impl Models {
             promise,
             parts: None,
         }));
-        reply
+        // The answer comes even if the program lets go of every other handle meanwhile.
+        reply.keeping(self.link.clone())
     }
 
     /// Installs the model program from its releases on models.ainit.tech, if it isn't
@@ -519,6 +518,8 @@ pub struct Call<A> {
     link: Arc<Link>,
     number: u64,
     settled: bool,
+    /// Whether its cancel went: it goes once.
+    cancelled: AtomicBool,
 }
 
 impl<A> Call<A> {
@@ -530,7 +531,9 @@ impl<A> Call<A> {
     /// Cancels the call: the model stops after the portion it began, and the answer is the
     /// error `cancelled`.
     pub fn cancel(&self) {
-        self.link.send(Command::Cancel(self.number));
+        if !self.cancelled.swap(true, Ordering::Relaxed) {
+            self.link.send(Command::Cancel(self.number));
+        }
     }
 
     /// Waits for the answer.
@@ -576,7 +579,7 @@ impl<A> Future for Call<A> {
 impl<A> Drop for Call<A> {
     fn drop(&mut self) {
         if !self.settled {
-            self.link.send(Command::Cancel(self.number));
+            self.cancel();
         }
     }
 }

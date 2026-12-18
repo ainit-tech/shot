@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Senão, um jogo em tela cheia fica com a placa, e o modelo volta depois dele.",
     "modelAlsoFor": "Também usado por {programs}",
     "modelsStore": "Os modelos ficam em {path}: {size} GB, {free} GB livres no disco.",
-    "moveStore": "Mover…"
+    "moveStore": "Mover…",
+    "modelCardFailedWaits": "A placa de vídeo não conseguiu executá-lo: o modelo espera até que outro lugar seja escolhido"
   },
   "guide": {
     "start": "Começar",

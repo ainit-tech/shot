@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Muuten koko näytön peli saa näytönohjaimen, ja malli palaa sen jälkeen.",
     "modelAlsoFor": "Käytössä myös: {programs}",
     "modelsStore": "Mallit ovat kansiossa {path}: {size} Gt, sen levyllä vapaana {free} Gt.",
-    "moveStore": "Siirrä…"
+    "moveStore": "Siirrä…",
+    "modelCardFailedWaits": "Näytönohjain ei pystynyt ajamaan sitä: malli odottaa, kunnes valitaan muu paikka"
   },
   "guide": {
     "start": "Aloita",

@@ -106,7 +106,7 @@ fn a_call_gets_its_parts_then_its_answer() {
         json!({"logp": [-27.5, -24.1]}),
         "qwen3-0.6b@79346d3",
     ));
-    let parts: Vec<Part> = call.parts().collect();
+    let parts: Vec<Part> = call.parts().blocking().collect();
     assert_eq!(parts.len(), 2, "{parts:?}");
     assert!(matches!(&parts[0], Part::Waiting(fact) if fact.reason == Reason::Loading));
     assert!(
@@ -644,4 +644,81 @@ fn every_handle_goes_to_another_thread() {
     sendable::<Events<Status>>();
     sendable::<ainit_models_client::Reply<Vec<Adopted>>>();
     sendable::<Fake>();
+}
+
+#[test]
+fn a_request_too_long_for_a_frame_is_refused_alone() {
+    let fake = Fake::start();
+    let models = Models::connect(taskbar(), fake.mode());
+    let mut hold = models.hold(Hold::task("choose/1").contract("taskbar.typing/1"));
+    fake.request("hold").answer(json!({"hold": "h1"}));
+    let long = "слово ".repeat(3 << 20);
+    let call = models.choose(Choose::new(long, &["a", "b"], "").contract("taskbar.typing/1"));
+    let error = answered(call).unwrap_err();
+    assert_eq!(error.kind(), Some(ErrorKind::BadParam));
+    assert_eq!(error.data.unwrap().details["param"], "request");
+    // The pipe goes on: nothing broke, and the next call goes on it.
+    assert_eq!(fake.connections(), 1);
+    assert!(hold.states().try_next().is_none(), "the hold heard nothing");
+    let call = models.choose(typing());
+    fake.request("call").answer(with_ran(
+        json!({"logp": [-1.0, -2.0]}),
+        "qwen3-0.6b@79346d3",
+    ));
+    answered(call).unwrap();
+}
+
+#[test]
+fn a_refused_api_still_lets_the_update_go() {
+    let fake = Fake::start();
+    fake.answer_hello(Err(Error::task(
+        ErrorKind::ApiUnsupported,
+        "this model program speaks 2.0",
+        json!({"apis": ["2.0"]}).as_object().unwrap().clone(),
+    )));
+    let models = Models::connect(taskbar(), fake.mode());
+    let mut hold = models.hold(Hold::task("choose/1").contract("taskbar.typing/1"));
+    assert!(
+        matches!(next_state(&mut hold), HoldState::Unreached(error) if error.kind() == Some(ErrorKind::ApiUnsupported))
+    );
+    let update = models.install_update();
+    let request = fake.request("update");
+    assert_eq!(request.params, json!({"install": true}));
+    request.answer(json!({}));
+    update.wait_within(TIME).unwrap().unwrap();
+}
+
+#[test]
+fn a_fake_stopped_and_resumed_while_a_test_holds_a_request_serves_again() {
+    let fake = Fake::start();
+    let models = Models::connect(taskbar(), fake.mode());
+    let call = models.choose(typing());
+    let held = fake.request("call");
+    fake.stop();
+    assert_eq!(
+        answered(call).unwrap_err().kind(),
+        Some(ErrorKind::Unreached)
+    );
+    fake.resume();
+    // The request of the broken connection answers nowhere.
+    held.answer(json!({"logp": [0.0, 0.0]}));
+    let call = models.choose(typing());
+    fake.request("call").answer(with_ran(
+        json!({"logp": [-1.0, -2.0]}),
+        "qwen3-0.6b@79346d3",
+    ));
+    answered(call).unwrap();
+}
+
+#[test]
+fn a_cancel_goes_once() {
+    let fake = Fake::start();
+    let models = Models::connect(taskbar(), fake.mode());
+    let call = models.chat(Chat::new(json!({"messages": []})).model("qwen3.5-2b@1"));
+    let request = fake.request("call");
+    call.cancel();
+    call.cancel();
+    assert_eq!(fake.notice("cancel").params["id"], request.id);
+    drop(call);
+    fake.nothing_within(Duration::from_millis(200));
 }

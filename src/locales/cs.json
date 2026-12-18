@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Jinak dostane kartu hra na celou obrazovku a model se vrátí po ní.",
     "modelAlsoFor": "Používá ho také {programs}",
     "modelsStore": "Modely jsou v {path}: {size} GB, na jeho disku je volných {free} GB.",
-    "moveStore": "Přesunout…"
+    "moveStore": "Přesunout…",
+    "modelCardFailedWaits": "Grafická karta ho nedokázala spustit: model čeká, dokud nevyberete jiné místo"
   },
   "guide": {
     "start": "Začít",

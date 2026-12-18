@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Altrimenti un gioco a schermo intero prende la scheda, e il modello torna dopo.",
     "modelAlsoFor": "Lo usa anche {programs}",
     "modelsStore": "I modelli si trovano in {path}: {size} GB, {free} GB liberi sul suo disco.",
-    "moveStore": "Sposta…"
+    "moveStore": "Sposta…",
+    "modelCardFailedWaits": "La scheda video non è riuscita a eseguirlo: il modello attende che si scelga un altro posto"
   },
   "guide": {
     "start": "Inizia",

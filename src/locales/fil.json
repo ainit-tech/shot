@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Kung hindi, makukuha ng full-screen na laro ang card, at babalik ang model pagkatapos nito.",
     "modelAlsoFor": "Ginagamit din ng {programs}",
     "modelsStore": "Nasa {path} ang mga model: {size} GB, {free} GB ang bakante sa disk nito.",
-    "moveStore": "Ilipat…"
+    "moveStore": "Ilipat…",
+    "modelCardFailedWaits": "Hindi ito napatakbo ng graphics card: maghihintay ang model hanggang may mapiling ibang lugar"
   },
   "guide": {
     "start": "Magsimula",

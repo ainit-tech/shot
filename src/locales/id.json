@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Jika tidak, game layar penuh mendapat kartunya, dan model kembali setelahnya.",
     "modelAlsoFor": "Juga dipakai oleh {programs}",
     "modelsStore": "Model ada di {path}: {size} GB, {free} GB kosong di disknya.",
-    "moveStore": "Pindahkan…"
+    "moveStore": "Pindahkan…",
+    "modelCardFailedWaits": "Kartu grafis tidak bisa menjalankannya: model menunggu sampai tempat lain dipilih"
   },
   "guide": {
     "start": "Mulai",

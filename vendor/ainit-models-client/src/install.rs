@@ -413,7 +413,7 @@ fn download_and_run(
 
 /// Runs an installer silently and waits for its end.
 fn run_installer(path: &Path) -> Result<u32, Failure> {
-    let process = win::launch(path, ARGUMENTS).map_err(|error| {
+    let process = win::launch(path, ARGUMENTS, None).map_err(|error| {
         Failure::Installer(format!("{} doesn't start: {error}", path.display()))
     })?;
     win::wait_any(&[process.raw()], u32::MAX)
@@ -525,7 +525,7 @@ mod tests {
         );
         drop(feed);
         Ran {
-            steps: (&mut steps).collect(),
+            steps: steps.blocking().collect(),
             outcome,
             installers: installers.into_inner().unwrap(),
         }

@@ -423,7 +423,8 @@
     "holdInGamesDesc": "Citādi spēle pilnekrānā saņem karti, un modelis atgriežas pēc tās.",
     "modelAlsoFor": "To izmanto arī {programs}",
     "modelsStore": "Modeļi atrodas {path}: {size} GB, tā diskā brīvi {free} GB.",
-    "moveStore": "Pārvietot…"
+    "moveStore": "Pārvietot…",
+    "modelCardFailedWaits": "Videokarte to nevarēja palaist: modelis gaida, līdz tiks izvēlēta cita vieta"
   },
   "guide": {
     "start": "Sākt",

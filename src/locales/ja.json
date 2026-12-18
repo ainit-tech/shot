@@ -423,7 +423,8 @@
     "holdInGamesDesc": "オフにすると、フルスクリーンのゲームがカードを使い、ゲームの後でモデルが戻ります。",
     "modelAlsoFor": "ほかに使っているプログラム: {programs}",
     "modelsStore": "モデルの場所: {path} · {size} GB、そのディスクの空き {free} GB。",
-    "moveStore": "移動…"
+    "moveStore": "移動…",
+    "modelCardFailedWaits": "グラフィックカードでは実行できませんでした: 別の場所を選ぶまでモデルは待機します"
   },
   "guide": {
     "start": "始める",
