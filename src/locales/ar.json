@@ -424,6 +424,10 @@
     "modelAlsoFor": "يستخدمه أيضًا: {programs}",
     "modelsStore": "النماذج في {path}: {size} غيغابايت، والمساحة الفارغة على قرصه {free} غيغابايت.",
     "moveStore": "نقل…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "مساحة القرص",
+    "modelsMemory": "في الذاكرة الآن",
+    "megabytes": "{size} ميغابايت",
     "modelCardFailedWaits": "لم تستطع بطاقة الرسومات تشغيله: ينتظر النموذج حتى يُختار مكان آخر"
   },
   "guide": {

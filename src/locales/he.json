@@ -424,6 +424,10 @@
     "modelAlsoFor": "משתמשים בו גם: {programs}",
     "modelsStore": "המודלים נמצאים ב-{path}: {size} GB, בדיסק שלו פנויים {free} GB.",
     "moveStore": "העברה…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "מקום בדיסק",
+    "modelsMemory": "בזיכרון כעת",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "כרטיס המסך לא הצליח להריץ אותו: המודל ממתין עד שייבחר מקום אחר"
   },
   "guide": {

@@ -424,6 +424,10 @@
     "modelAlsoFor": "Bunu kullanan diğer programlar: {programs}",
     "modelsStore": "Modeller {path} konumunda: {size} GB, diskinde {free} GB boş.",
     "moveStore": "Taşı…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Disk alanı",
+    "modelsMemory": "Şu anda bellekte",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Ekran kartı onu çalıştıramadı: başka bir yer seçilene kadar model bekler"
   },
   "guide": {

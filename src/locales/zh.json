@@ -424,6 +424,10 @@
     "modelAlsoFor": "也在使用它的程序：{programs}",
     "modelsStore": "模型位于 {path}：{size} GB，所在磁盘可用 {free} GB。",
     "moveStore": "移动…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "磁盘空间",
+    "modelsMemory": "当前在内存中",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "显卡无法运行它：模型会等待，直到选择其他位置"
   },
   "guide": {

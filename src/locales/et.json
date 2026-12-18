@@ -424,6 +424,10 @@
     "modelAlsoFor": "Kasutab ka: {programs}",
     "modelsStore": "Mudelid asuvad kaustas {path}: {size} GB, selle kettal on vaba {free} GB.",
     "moveStore": "Teisalda…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Kettaruum",
+    "modelsMemory": "Praegu mälus",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Graafikakaart ei suutnud seda käivitada: mudel ootab, kuni valitakse muu koht"
   },
   "guide": {

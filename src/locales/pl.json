@@ -424,6 +424,10 @@
     "modelAlsoFor": "Używa go też: {programs}",
     "modelsStore": "Modele są w {path}: {size} GB, na jego dysku wolne {free} GB.",
     "moveStore": "Przenieś…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Miejsce na dysku",
+    "modelsMemory": "Teraz w pamięci",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Karta graficzna nie mogła go uruchomić: model czeka, aż wybierzesz inne miejsce"
   },
   "guide": {

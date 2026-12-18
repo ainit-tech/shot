@@ -424,6 +424,10 @@
     "modelAlsoFor": "Juga dipakai oleh {programs}",
     "modelsStore": "Model ada di {path}: {size} GB, {free} GB kosong di disknya.",
     "moveStore": "Pindahkan…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Ruang disk",
+    "modelsMemory": "Kini di memori",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Kartu grafis tidak bisa menjalankannya: model menunggu sampai tempat lain dipilih"
   },
   "guide": {

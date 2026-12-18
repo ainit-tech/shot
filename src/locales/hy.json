@@ -424,6 +424,10 @@
     "modelAlsoFor": "Այն օգտագործում է նաև՝ {programs}",
     "modelsStore": "Մոդելները {path}-ում են՝ {size} ԳԲ, դրա սկավառակին ազատ է {free} ԳԲ։",
     "moveStore": "Տեղափոխել…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Տեղ սկավառակի վրա",
+    "modelsMemory": "Հիմա հիշողության մեջ",
+    "megabytes": "{size} ՄԲ",
     "modelCardFailedWaits": "Վիդեոքարտը չկարողացավ այն գործարկել, մոդելը սպասում է, մինչև այլ տեղ ընտրվի"
   },
   "guide": {

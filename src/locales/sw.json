@@ -424,6 +424,10 @@
     "modelAlsoFor": "Inatumiwa pia na {programs}",
     "modelsStore": "Modeli ziko katika {path}: GB {size}, GB {free} ziko wazi kwenye diski yake.",
     "moveStore": "Hamisha…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Nafasi ya diski",
+    "modelsMemory": "Sasa kwenye kumbukumbu",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Kadi ya michoro haikuweza kuiendesha: modeli inasubiri hadi mahali pengine pachaguliwe"
   },
   "guide": {

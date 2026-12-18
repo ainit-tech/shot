@@ -352,10 +352,6 @@ impl Core {
     }
 
     fn target(&self) -> Result<Target, Error> {
-        let pipe_of = |trial: bool| match pipe::env_pipe() {
-            Some(pipe) => Ok(pipe),
-            None => pipe::name(trial).map_err(not_started),
-        };
         match &self.mode {
             Mode::Installed => {
                 let installation = installed::recorded().ok_or_else(|| {
@@ -364,9 +360,9 @@ impl Core {
                         "the model program isn't installed: the installer's record ainit-models_is1 isn't there",
                     )
                 })?;
-                let pipe = pipe_of(false)?;
+                let pipe = pipe::name().map_err(not_started)?;
                 Ok(Target {
-                    running: Some(pipe::mutex_of(&pipe, false)),
+                    running: Some(pipe::mutex_of(&pipe)),
                     pipe,
                     server: Server::Exe(installation.exe.clone()),
                     exe: Some(installation.exe),
@@ -380,12 +376,15 @@ impl Core {
                     .ok_or_else(|| {
                         Error::client(
                             ErrorKind::NotInstalled,
-                            "no trial model program: AINIT_MODELS_EXE names no models.exe",
+                            "no trial model program: neither AINIT_MODELS_EXE names one nor is the daily copy there",
                         )
                     })?;
-                let pipe = pipe_of(true)?;
+                let pipe = match pipe::env_pipe() {
+                    Some(pipe) => pipe,
+                    None => pipe::trial_name(&installation.exe).map_err(not_started)?,
+                };
                 Ok(Target {
-                    running: Some(pipe::mutex_of(&pipe, true)),
+                    running: Some(pipe::mutex_of(&pipe)),
                     pipe,
                     server: Server::Exe(installation.exe.clone()),
                     exe: Some(installation.exe),

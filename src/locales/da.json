@@ -424,6 +424,10 @@
     "modelAlsoFor": "Bruges også af {programs}",
     "modelsStore": "Modellerne ligger i {path}: {size} GB, {free} GB ledigt på dens disk.",
     "moveStore": "Flyt…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Diskplads",
+    "modelsMemory": "I hukommelsen nu",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Grafikkortet kunne ikke køre den: modellen venter, til et andet sted vælges"
   },
   "guide": {

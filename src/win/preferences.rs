@@ -322,6 +322,13 @@ fn heard(message: &str) {
             pick(start, Picking::Models);
         }
         "installModels" => models::install(),
+        "checkModels" => models::update_program(false),
+        "updateModels" => models::update_program(true),
+        "modelsSource" => {
+            if let Err(problem) = shell::open(site::MODELS_SOURCE) {
+                app::notify(tr("The site didn't open"), &problem);
+            }
+        }
         "openFolder" => app::open_folder(&folder(message["folder"].as_str())),
         "openFile" => {
             if let Err(problem) = shell::open_text(&app::settings_path()) {
@@ -639,11 +646,49 @@ mod tests {
         save_page_of(&unsafe { controller().unwrap().CoreWebView2() }.unwrap(), &path.to_string_lossy());
     }
 
+    /// The state of ainit Models as the page hears it while the filter is coming and the model of
+    /// blocks waits for a connection.
+    fn coming_models() -> Value {
+        json!({
+            "reach": null, "known": true, "installs": true, "install": null, "version": "0.1.0", "update": { "state": "none" },
+            "store": { "path": "D:\\ainit-models", "size": 1_100_000_000u64, "free": 81_000_000_000u64 },
+            "programs": { "ainitShot": { "name": "ainitShot" }, "ainitTaskbar": { "name": "Taskbar" } }, "loaded": [],
+            "filter": {
+                "id": "openai-privacy-filter@7ffa9a0", "version": "7ffa9a0", "name": "OpenAI Privacy Filter", "size": 945148537,
+                "device": "auto", "hold_in_games": false, "card_failed": false, "wanted_by": ["ainitShot"],
+                "files": { "state": "downloading", "done": 380000000, "total": 945148537, "speed": 12300000 },
+                "hold": { "state": "waiting", "fact": { "reason": "files" } }
+            },
+            "blocks": {
+                "id": "ainitshot-blocks@0.10-alpha", "version": "0.10-alpha", "name": "ainitShot Blocks", "size": 78662673,
+                "device": "auto", "hold_in_games": false, "card_failed": false, "wanted_by": ["ainitShot"],
+                "files": { "state": "waiting", "reason": "offline", "done": 20000000, "total": 78662673 }, "hold": null
+            }
+        })
+    }
+
+    /// The same once both models are there and loaded, the one on the processor and the other on the
+    /// graphics card, with the filter used by another program too.
+    fn loaded_models() -> Value {
+        let ready = json!({ "state": "ready", "reason": null, "done": null, "total": null, "speed": null });
+        let on_processor = json!({ "device": "processor", "ram_mb": 980, "vram_mb": 0 });
+        let on_card = json!({ "device": "card", "ram_mb": 130, "vram_mb": 480 });
+        json!({
+            "filter": { "files": ready, "hold": { "state": "ready", "device": "processor" }, "loaded": on_processor, "wanted_by": ["ainitShot", "ainitTaskbar"] },
+            "blocks": { "files": ready, "hold": { "state": "ready", "device": "card" }, "loaded": on_card },
+            "loaded": [
+                { "name": "ainitShot Blocks", "device": "card", "mb": 480, "programs": ["ainitShot"] },
+                { "name": "OpenAI Privacy Filter", "device": "processor", "mb": 980, "programs": ["Taskbar", "ainitShot"] }
+            ]
+        })
+    }
+
     /// Shows the settings window in every language the program speaks: every text of the page has
-    /// its translation, those its elements show and those its script writes, and the page says
-    /// which language it is in. With `SCREENSHOT_PREVIEW=<folder>` it saves the first section and
-    /// a query button opened in each: `LOCALAPPDATA=<folder> cargo test -p ainitshot speaks_every
-    /// -- --ignored`.
+    /// its translation, those its elements show and those its script writes, the page says which
+    /// language it is in, and nothing of the section Models sticks out of its row, with a card that
+    /// failed a model and with both models loaded. With `SCREENSHOT_PREVIEW=<folder>` it saves the
+    /// first section, a query button opened and the section Models in each:
+    /// `LOCALAPPDATA=<folder> cargo test -p ainitshot speaks_every -- --ignored`.
     #[test]
     #[ignore]
     fn the_settings_window_speaks_every_language() {
@@ -661,7 +706,21 @@ mod tests {
                     .flatMap(e => [e.dataset.t, e.dataset.tTitle, e.dataset.tAria, e.dataset.tPlaceholder, e.dataset.k])
                     .filter(Boolean).concat(Object.keys(TEXT)))]
                     .filter(key => !(TEXT[key] && (state.language === 'en' || state.texts[key])))";
-                seen.push(evaluate(&format!("document.documentElement.lang + ' ' + JSON.stringify({missing})")));
+                evaluate("document.querySelector('nav [data-section=models]').click()");
+                let mut models = coming_models();
+                ainit_models_client::merge(&mut models, &loaded_models());
+                ainit_models_client::merge(&mut models, &json!({ "filter": { "card_failed": true }, "blocks": { "card_failed": true, "device": "card" } }));
+                evaluate(&format!("heard({{ type: 'models', models: {models} }})"));
+                let out = "[...document.querySelectorAll('#models .row, #models .row > *, #models .model-line > *, #models .segmented > *')]
+                    .filter(e => e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline'
+                        || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1
+                        || e.getBoundingClientRect().left < e.parentElement.getBoundingClientRect().left - 1))
+                    .map(e => e.id || e.dataset.device || e.className)";
+                if let Some(folder) = &preview {
+                    pump_until(1, || false);
+                    save_page(&folder.join(format!("settings-{}-models.png", language.code())));
+                }
+                seen.push(evaluate(&format!("document.documentElement.lang + ' ' + JSON.stringify({missing}) + ' ' + JSON.stringify({out})")));
                 if let Some(folder) = &preview {
                     evaluate("document.querySelector('nav [data-section=general]').click()");
                     pump_until(1, || false);
@@ -675,7 +734,7 @@ mod tests {
         close();
         browser::close();
         assert!(ready, "the page didn't get its settings");
-        let expected: Vec<String> = Language::all().chain([Language::RU]).map(|l| format!("\"{} []\"", l.code())).collect();
+        let expected: Vec<String> = Language::all().chain([Language::RU]).map(|l| format!("\"{} [] []\"", l.code())).collect();
         assert_eq!(seen, expected);
     }
 
@@ -812,49 +871,90 @@ mod tests {
             // The card of support and the links ask the program to open the site and the source.
             evaluate("told.length = 0; ['#support', '#about-site', '#about-source'].forEach(s => document.querySelector(s).click())");
             seen.push(told("m.type"));
-            // The models: each switch is saved as the other settings are; each download shows how
-            // far it has come, and its button pauses it.
+            // The models: each switch is saved as the other settings are, and off a feature shows
+            // nothing of its model.
             evaluate("document.querySelector('nav [data-section=models]').click()");
-            evaluate("told.length = 0; document.querySelector('#privacy-filter').click()");
+            let text_of = |id: &str| format!("document.querySelector('#{id}').textContent");
+            let shown = |id: &str| format!("document.querySelector('#{id}').checkVisibility()");
+            let click = |id: &str| evaluate(&format!("document.querySelector('#{id}').click()"));
+            evaluate("told.length = 0");
+            click("privacy-filter");
             seen.push(told("m.type + ':' + m.settings.privacy_filter"));
-            evaluate("told.length = 0; document.querySelector('#blocks-switch').click()");
+            evaluate("told.length = 0");
+            click("blocks-switch");
             seen.push(told("m.type + ':' + m.settings.blocks_model"));
-            let models = |filter: &str, blocks: &str, ran: &str| {
-                format!("heard({{ type: 'models', models: {{ filter: {filter}, blocks: {blocks}, ran: {ran} }} }})")
+            let heard = |more: Value| {
+                let mut models = coming_models();
+                ainit_models_client::merge(&mut models, &more);
+                evaluate(&format!("heard({{ type: 'models', models: {models} }})"));
             };
-            let filter = |state: &str, done: u64| {
-                format!("{{ state: '{state}', problem: null, done: {done}, total: 951000000, speed: 12300000, version: '7ffa9a0' }}")
-            };
-            let blocks = |state: &str, done: u64, more: &str| {
-                format!("{{ state: '{state}', problem: null, done: {done}, total: 99000000, speed: 0, version: '0.10-alpha'{more} }}")
-            };
-            evaluate(&models(&filter("downloading", 380000000), &blocks("waiting", 20000000, ""), "{}"));
-            look("models");
-            seen.push(evaluate("document.querySelector('#filter-state').textContent + ' | ' + document.querySelector('#filter-fill').style.width"));
-            seen.push(evaluate("document.querySelector('#blocks-state').textContent + ' | ' + document.querySelector('#blocks-version').textContent"));
-            evaluate("told.length = 0; document.querySelector('#filter-pause').click(); document.querySelector('#blocks-pause').click()");
+            heard(json!({}));
+            seen.push(evaluate(&format!("{} + ' ' + {}", shown("filter-body"), shown("blocks-body"))));
+            click("privacy-filter");
+            click("blocks-switch");
+            // Coming: how far each has come, or why it waits, and its button pauses the download.
+            look("models-coming");
+            seen.push(evaluate(&format!("{} + ' | ' + document.querySelector('#filter-fill').style.width", text_of("filter-state"))));
+            seen.push(evaluate(&format!("{} + ' | ' + {}", text_of("blocks-state"), text_of("blocks-version"))));
+            evaluate("told.length = 0");
+            click("filter-pause");
+            click("blocks-pause");
             seen.push(told("m.type + ':' + m.model + ':' + m.paused"));
-            // The model of blocks is always there, as the other one is, and so in the search; next
-            // to the program, as in a test build, it says so and shows its own version.
-            let search = |word: &str| format!("{{ const s = document.querySelector('#search'); s.value = '{word}'; s.dispatchEvent(new Event('input')); }}");
-            let shown = "document.querySelector('#blocks-model').checkVisibility() + ' ' + document.querySelector('nav [data-section=models] .count').textContent";
-            evaluate(&models(&filter("ready", 951000000), &blocks("ready", 99000000, ""), "{}"));
-            evaluate(&search("карточка"));
-            seen.push(evaluate(shown));
-            evaluate(&search(""));
-            seen.push(evaluate("document.querySelector('#blocks-state').textContent"));
-            evaluate(&models(&filter("ready", 951000000), "{ state: 'ready', problem: null, done: 20000000, total: 20000000, speed: 0, version: '0.2', beside: 2353851 }", "{}"));
-            look("models-blocks");
-            seen.push(evaluate("document.querySelector('#filter-version').textContent + ' | ' + document.querySelector('#blocks-version').textContent + ' | ' + document.querySelector('#blocks-state').textContent"));
-            // Where each model runs: on the graphics card by default; a click gives a model to the
-            // processor, and a model the card couldn't run says so while the card is chosen.
-            seen.push(evaluate("document.querySelector('#filter-card [aria-checked=true]').textContent + ' | ' + document.querySelector('#blocks-card [aria-checked=true]').textContent"));
-            evaluate("told.length = 0; document.querySelector('#filter-card [data-card=false]').click(); document.querySelector('#blocks-card [data-card=false]').click()");
-            seen.push(told("m.settings.privacy_filter_on_graphics_card + '/' + m.settings.blocks_on_graphics_card"));
-            evaluate("document.querySelector('#filter-card [data-card=true]').click()");
-            evaluate(&models(&filter("ready", 951000000), &blocks("ready", 99000000, ""), "{ filter: 'card_failed', blocks: 'card_failed' }"));
-            seen.push(evaluate("document.querySelector('#filter-card-state').textContent + ' | ' + document.querySelector('#blocks-card-state').textContent"));
+            // Loaded: where, and the memory it takes there; the other programs that use it; and all the
+            // models in memory with the programs that hold them.
+            let there = loaded_models();
+            heard(there.clone());
+            look("models");
+            seen.push(evaluate(&format!("{} + ' | ' + {}", text_of("filter-state"), text_of("blocks-state"))));
+            seen.push(evaluate(&format!("{} + ' | ' + {}", text_of("filter-others"), shown("blocks-others"))));
+            seen.push(evaluate("[...document.querySelectorAll('#models-loaded div')].map(line => line.textContent).join(' | ')"));
+            // Where each model runs: as is best by default; a click asks ainit Models for another place,
+            // and so does the switch for games; keeping it loaded is the program's own setting.
+            seen.push(evaluate("['filter', 'blocks'].map(name => document.querySelector(`#${name}-device [aria-checked=true]`).textContent).join(' | ')"));
+            evaluate("told.length = 0; document.querySelector('#filter-device [data-device=processor]').click(); document.querySelector('#blocks-device [data-device=card]').click()");
+            click("blocks-games");
+            click("filter-keep");
+            seen.push(told("m.type === 'save' ? 'save:' + m.settings.keep_privacy_filter_loaded + '/' + m.settings.keep_blocks_model_loaded : m.type + ':' + m.model + ':' + (m.device || m.held)"));
+            // The card failed both: as is best the processor runs the one, and the other waits on the card.
+            let mut failed = there.clone();
+            ainit_models_client::merge(&mut failed, &json!({
+                "filter": { "card_failed": true },
+                "blocks": { "card_failed": true, "device": "card", "loaded": null, "hold": { "state": "waiting", "device": null, "fact": { "reason": "card_failed" } } }
+            }));
+            heard(failed);
             look("models-cards");
+            seen.push(evaluate(&format!("{} + ' | ' + {}", text_of("filter-device-state"), text_of("blocks-device-state"))));
+            // The search finds a model by a word that isn't on the page.
+            evaluate("{ const s = document.querySelector('#search'); s.value = 'карточка'; s.dispatchEvent(new Event('input')); }");
+            seen.push(evaluate(&format!("{} + ' ' + document.querySelector('nav [data-section=models] .count').textContent", shown("blocks-model"))));
+            evaluate("{ const s = document.querySelector('#search'); s.value = ''; s.dispatchEvent(new Event('input')); }");
+            // ainit Models itself: its version and updates, where the models lie, and its source.
+            seen.push(evaluate(&format!("[{}, {}, {}, {}].join(' | ')", text_of("models-program"), text_of("models-update"), text_of("models-update-button"), text_of("models-store"))));
+            evaluate("told.length = 0");
+            click("models-update-button");
+            heard(json!({ "update": { "state": "available", "version": "0.1.1" } }));
+            seen.push(evaluate(&format!("{} + ' | ' + {}", text_of("models-update"), text_of("models-update-button"))));
+            for button in ["models-update-button", "models-source", "models-move"] {
+                click(button);
+            }
+            seen.push(told("m.type + (m.folder ? ':' + m.folder : '')"));
+            // Without ainit Models the section says so and installs it; a build run beside the installed
+            // program talks to a trial one, which isn't installed.
+            let away = json!({ "reach": "not_installed", "known": false, "version": null, "update": null, "store": null, "programs": null, "filter": { "id": null, "files": null, "hold": null }, "blocks": { "id": null, "files": null, "hold": null } });
+            heard(away.clone());
+            look("models-missing");
+            seen.push(evaluate(&format!("[{}, {}, {}].join(' ')", shown("models-missing"), shown("models-general"), shown("filter-body"))));
+            evaluate("told.length = 0");
+            click("models-install");
+            seen.push(told("m.type"));
+            let mut installing = away.clone();
+            installing["install"] = json!({ "state": "downloading", "done": 3_000_000, "total": 8_000_000 });
+            heard(installing);
+            seen.push(evaluate(&format!("{} + ' ' + document.querySelector('#models-install').disabled", text_of("models-missing-desc"))));
+            let mut trial = away;
+            trial["installs"] = json!(false);
+            heard(trial);
+            seen.push(evaluate(&format!("{} + ' ' + {}", shown("models-missing"), shown("models-install"))));
             evaluate("document.querySelector('nav [data-section=about]').click()");
             look("updates");
             evaluate("told.length = 0; document.querySelector('#hotkey').click()");
@@ -928,7 +1028,7 @@ mod tests {
                 "\"2\"",
                 "true",
                 "\"001 Открытые компоненты\"",
-                "\"124 2\"",
+                "\"66 1\"",
                 "true",
                 "\"010 true\"",
                 "\"100\"",
@@ -943,15 +1043,24 @@ mod tests {
                 r#""[\"support\",\"openSite\",\"openSource\"]""#,
                 r#""[\"save:false\"]""#,
                 r#""[\"save:false\"]""#,
-                "\"39% · 380 из 951 МБ · 12,3 МБ/с | 40%\"",
-                "\"Скоро начнёт скачиваться · 99 МБ | 0.10-alpha\"",
-                r#""[\"pauseModels:filter:true\",\"pauseModels:blocks:true\"]""#,
+                "\"false false\"",
+                "\"40% · 380 из 945 МБ · 12,3 МБ/с | 40.2%\"",
+                "\"Нет связи: скачивание продолжится, когда она появится · 20 из 79 МБ | 0.10-alpha\"",
+                r#""[\"pauseModel:filter:true\",\"pauseModel:blocks:true\"]""#,
+                "\"Загружена на процессоре · 980 МБ | Загружена на видеокарте · 480 МБ\"",
+                "\"Ею пользуются ещё: Taskbar | false\"",
+                "\"ainitShot Blocks · На видеокарте · 480 МБ · ainitShot | OpenAI Privacy Filter · На процессоре · 980 МБ · Taskbar, ainitShot\"",
+                "\"Как удобнее | Как удобнее\"",
+                r#""[\"modelDevice:filter:processor\",\"modelDevice:blocks:card\",\"modelInGames:blocks:true\",\"save:false/true\"]""#,
+                "\"Видеокарта не смогла её запустить: работает процессор | Видеокарта не смогла её запустить: модель ждёт, пока не выберут другое место\"",
                 "\"true 1\"",
-                "\"Скачана · 99 МБ\"",
-                "\"7ffa9a0 | 0.2 | В папке рядом с программой · 2,4 МБ\"",
-                "\"На видеокарте | На видеокарте\"",
-                r#""[\"false/true\",\"false/false\"]""#,
-                "\"Видеокарта не смогла её запустить: работает процессор | \"",
+                "\"Модели ainit 0.1.0 | Установлена последняя версия | Проверить обновления | Модели лежат в D:\\\\ainit-models: 1,1 ГБ, на его диске свободно 81,0 ГБ.\"",
+                "\"Доступна версия 0.1.1 | Обновить до 0.1.1\"",
+                r#""[\"checkModels\",\"updateModels\",\"modelsSource\",\"moveModels:D:\\\\ainit-models\"]""#,
+                "\"true false false\"",
+                r#""[\"installModels\"]""#,
+                "\"Устанавливается программа «Модели ainit» · 37% true\"",
+                "\"true false\"",
                 r#""[\"record:true\",\"record:false\",\"save:Ctrl+Shift+S\"]""#,
                 // The keys read from left to right in every language.
                 "\"\u{2066}Q\u{2069} мешала бы печатать: добавьте Ctrl, Alt или Win.\"",

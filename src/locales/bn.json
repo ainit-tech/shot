@@ -424,6 +424,10 @@
     "modelAlsoFor": "এটি আরও ব্যবহার করে: {programs}",
     "modelsStore": "মডেলগুলো {path}-এ আছে: {size} GB, এর ডিস্কে {free} GB খালি।",
     "moveStore": "সরান…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "ডিস্কের জায়গা",
+    "modelsMemory": "এখন মেমরিতে",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "গ্রাফিক্স কার্ড এটি চালাতে পারেনি: অন্য জায়গা বেছে না নেওয়া পর্যন্ত মডেলটি অপেক্ষা করবে"
   },
   "guide": {

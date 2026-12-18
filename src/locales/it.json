@@ -424,6 +424,10 @@
     "modelAlsoFor": "Lo usa anche {programs}",
     "modelsStore": "I modelli si trovano in {path}: {size} GB, {free} GB liberi sul suo disco.",
     "moveStore": "Sposta…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Spazio su disco",
+    "modelsMemory": "In memoria ora",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "La scheda video non è riuscita a eseguirlo: il modello attende che si scelga un altro posto"
   },
   "guide": {

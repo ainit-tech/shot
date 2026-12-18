@@ -236,6 +236,7 @@ body.searching .hero, body.searching .group-title { display: none; }
 .meter { height: 4px; margin: 4px 0 8px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .meter .fill { height: 100%; width: 0; border-radius: 2px; background: var(--accent); transition: width 0.3s ease; }
 .model-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; color: var(--muted); font-size: 12.5px; }
+.model-line + .model-line { margin-top: 8px; }
 .model-line .segmented { flex: none; }
 .model-line .switch { flex: none; }
 .model-line .find:not(.sub) { color: var(--text); font-size: 13px; }
@@ -739,8 +740,15 @@ input[type="range"]:hover::-webkit-slider-thumb { background: radial-gradient(ci
     </div>
     <div class="rows group hidden" id="models-general">
       <div class="row item" data-k="kModels">
-        <div><div class="label find" id="models-program"></div><div class="desc" id="models-store"></div></div>
+        <div><div class="label find" id="models-program"></div><div class="desc"><span id="models-update"></span> · <button class="link" id="models-source"><span data-t="sourceCode"></span><svg class="glyph"><use href="#i-open"/></svg></button></div></div>
+        <div class="control"><button class="btn" id="models-update-button"></button></div>
+      </div>
+      <div class="row item" id="models-disk" data-k="kModels">
+        <div><div class="label find" data-t="modelsDisk"></div><div class="desc" id="models-store"></div></div>
         <div class="control"><button class="btn" id="models-move" data-t="moveStore"></button></div>
+      </div>
+      <div class="row item" id="models-memory" data-k="kModels">
+        <div><div class="label find" data-t="modelsMemory"></div><div class="desc" id="models-loaded"></div></div>
       </div>
     </div>
   </section>
@@ -970,6 +978,10 @@ const TEXT = {
   modelAlsoFor: "Also used by {programs}",
   modelsStore: "The models lie in {path}: {size} GB, {free} GB free on its disk.",
   moveStore: "Move…",
+  modelsProgram: "ainit Models {version}",
+  modelsDisk: "Disk space",
+  modelsMemory: "In memory now",
+  megabytes: "{size} MB",
   modelCardFailed: "The graphics card couldn't run it: the processor does",
   modelCardFailedWaits: "The graphics card couldn't run it: the model waits until another place is chosen",
   pause: "Pause",
@@ -1601,11 +1613,13 @@ $("#autoupdate").addEventListener("click", () => {
 $("#privacy-filter").addEventListener("click", () => {
   state.draft.privacy_filter = !state.draft.privacy_filter;
   renderSwitch("privacy-filter", state.draft.privacy_filter);
+  renderModels();
   changed();
 });
 $("#blocks-switch").addEventListener("click", () => {
   state.draft.blocks_model = !state.draft.blocks_model;
   renderSwitch("blocks-switch", state.draft.blocks_model);
+  renderModels();
   changed();
 });
 $("#listening-sound").addEventListener("click", () => {
@@ -1654,6 +1668,11 @@ for (const [name, , keep] of features) {
   });
 }
 $("#models-install").addEventListener("click", () => send({ type: "installModels" }));
+$("#models-update-button").addEventListener("click", () => {
+  const update = (state.models && state.models.update) || {};
+  send({ type: ["available", "ready"].includes(update.state) ? "updateModels" : "checkModels" });
+});
+$("#models-source").addEventListener("click", () => send({ type: "modelsSource" }));
 $("#models-move").addEventListener("click", () => send({ type: "moveModels", folder: (state.models && state.models.store && state.models.store.path) || "" }));
 
 /** A number in the language of the page. */
@@ -1668,7 +1687,8 @@ function number(value, digits = 0) {
 /** ainit Models and the features on its models. Without ainit Models the section says so and
  * offers to install it; with it, each feature shows its model and how its files come, where it is
  * loaded, where it runs, whether it stays loaded and stays on the card in games, and which other
- * programs use it; and at the end where the models lie. */
+ * programs use it; and at the end ainit Models itself: its version and updates, where the models
+ * lie, and which of them are in memory now, held by which programs. */
 function renderModels() {
   const models = state.models;
   if (!models) return;
@@ -1677,18 +1697,37 @@ function renderModels() {
   $("#models-missing").classList.toggle("hidden", !missing);
   const installing = !!install && !["failed", "installed"].includes(install.state);
   $("#models-install").disabled = installing;
-  $("#models-missing-desc").textContent = !install ? t("modelsMissingDesc")
+  // A build run beside the installed program talks to a trial ainit Models, which isn't installed.
+  $("#models-install").classList.toggle("hidden", !models.installs);
+  $("#models-missing-desc").textContent = !models.installs ? ""
+    : !install ? t("modelsMissingDesc")
     : install.state === "failed" ? t("modelsInstallFailed")
     : install.state === "downloading" && install.total ? t("modelsInstalling", { percent: number(Math.min(99, Math.floor(install.done / install.total * 100))) })
     : t("modelsInstalling", { percent: "…" });
   for (const [name, wanted, keep] of features) renderModel(name, models[name] || {}, state.draft[wanted], state.draft[keep], models.programs || {});
-  const store = models.store;
   $("#models-general").classList.toggle("hidden", !models.version);
-  $("#models-program").textContent = models.version ? `ainit Models ${models.version}` : "";
+  $("#models-program").textContent = t("modelsProgram", { version: models.version || "" });
+  const update = models.update || {};
+  const newer = { version: update.version || "" };
+  $("#models-update").textContent = update.state === "available" ? t("versionAvailable", newer)
+    : update.state === "downloading" ? t("downloadingVersion", newer)
+    : ["ready", "installing"].includes(update.state) ? t("versionReady", newer)
+    : t("upToDate");
+  const button = $("#models-update-button");
+  button.textContent = ["available", "ready"].includes(update.state) ? t("updateTo", newer) : t("checkUpdates");
+  button.disabled = ["downloading", "installing"].includes(update.state);
+  const store = models.store;
   $("#models-store").textContent = store && store.path
     ? t("modelsStore", { path: store.path, size: number((store.size || 0) / 1e9, 1), free: number((store.free || 0) / 1e9, 1) }) : "";
-  $("#models-move").classList.toggle("hidden", !(store && store.path));
+  $("#models-disk").classList.toggle("hidden", !(store && store.path));
+  const loaded = models.loaded || [];
+  $("#models-loaded").replaceChildren(...loaded.map(one => h("div", {}, [one.name,
+    t(one.device === "card" ? "onGraphicsCard" : "onProcessor"), megabytes(one.mb), one.programs.join(", ")].filter(Boolean).join(" · "))));
+  $("#models-memory").classList.toggle("hidden", !loaded.length);
 }
+
+/** The memory a loaded model takes, or nothing while ainit Models doesn't tell it. */
+const megabytes = mb => mb ? t("megabytes", { size: number(mb) }) : "";
 
 function renderModel(name, model, wanted, kept, programs) {
   const files = model.files || {};
@@ -1704,7 +1743,8 @@ function renderModel(name, model, wanted, kept, programs) {
   const fact = hold.fact || {};
   let says = "";
   if (files.state === "ready") {
-    says = loaded ? t(loaded.device === "card" ? "modelOnCard" : "modelOnProcessor")
+    says = loaded ? [t(loaded.device === "card" ? "modelOnCard" : "modelOnProcessor"),
+        megabytes(loaded.device === "card" ? loaded.vram_mb : loaded.ram_mb)].filter(Boolean).join(" · ")
       : hold.state === "loading" ? t("modelLoading")
       : hold.state === "failed" ? t("modelFailed")
       : hold.state === "waiting" && fact.reason === "full_screen" ? t("modelGame")

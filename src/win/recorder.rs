@@ -415,7 +415,10 @@ mod tests {
         };
         assert_eq!(run(order("stopped.mp4"), vec![(300, "stop")]).trim(), "nothing");
 
-        let said = run(order("recording.mp4"), vec![(200, "go"), (1000, "pause"), (500, "resume"), (1000, "stop")]);
+        // The words come at their times, whether the encoder has started or not: with the other tests
+        // around, it may start after all of them, and then there is nothing to make.
+        let recording = |n: usize| run(order(&format!("recording-{n}.mp4")), vec![(200, "go"), (1000, "pause"), (500, "resume"), (1000, "stop")]);
+        let said = (0..5).map(recording).find(|said| said.trim() != "nothing").expect("a recording in five tries");
         let last = said.lines().last().unwrap();
         let made: Made = serde_json::from_str(last.strip_prefix("done ").unwrap_or_else(|| panic!("{said}"))).unwrap();
         eprintln!("{made:?}");

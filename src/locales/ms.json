@@ -424,6 +424,10 @@
     "modelAlsoFor": "Turut digunakan oleh {programs}",
     "modelsStore": "Model berada dalam {path}: {size} GB, {free} GB kosong pada cakeranya.",
     "moveStore": "Alihkan…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Ruang cakera",
+    "modelsMemory": "Kini dalam memori",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Kad grafik tidak dapat menjalankannya: model menunggu sehingga tempat lain dipilih"
   },
   "guide": {

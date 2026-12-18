@@ -50,6 +50,9 @@ pub struct Source {
     /// The port of a test server, in place of the address's own.
     #[cfg(test)]
     port: Option<u16>,
+    /// The mutex of the installers, a test's own instead of Windows' one for them.
+    #[cfg(test)]
+    setup: String,
 }
 
 impl Source {
@@ -71,7 +74,16 @@ impl Source {
             key: key.into(),
             #[cfg(test)]
             port: None,
+            #[cfg(test)]
+            setup: SETUP.into(),
         }
+    }
+
+    fn setup(&self) -> &str {
+        #[cfg(test)]
+        return &self.setup;
+        #[cfg(not(test))]
+        SETUP
     }
 
     fn port(&self) -> Option<u16> {
@@ -85,8 +97,9 @@ impl Source {
 /// How an installation goes. The last is `Installed` or `Failed`, and then the events end.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
-    /// Another installer of the model program works: a product's, or the person's. The
-    /// installation waits for it and takes what it installed.
+    /// Another installer or uninstaller of the model program works: a product's, or the
+    /// person's. The installation waits for it and takes what it installed; if it left nothing,
+    /// the installation goes on by itself.
     WaitingForInstaller,
     /// Reading the description of the latest release and its signature.
     Describing,
@@ -278,14 +291,19 @@ fn install(
     if let Some(installation) = recorded() {
         return Ok(installation);
     }
-    if let Some(setup) = win::open_mutex(SETUP) {
+    if let Some(setup) = win::open_mutex(source.setup()) {
         steps.send(Step::WaitingForInstaller);
         if let Ok(Woke::By(_) | Woke::Abandoned(_)) = win::wait_any(&[setup.raw()], u32::MAX) {
             win::release_mutex(&setup);
         }
-        return recorded().ok_or_else(|| {
-            Failure::Installer("another installer of the model program ended without it".into())
-        });
+        drop(setup);
+        // It installed the model program, or it was an uninstaller or failed: then this one goes on.
+        if let Some(installation) = recorded() {
+            return Ok(installation);
+        }
+    }
+    if stopped.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err(Failure::Stopped);
     }
     steps.send(Step::Describing);
     let key = PublicKey::from_base64(&source.key)
@@ -550,6 +568,29 @@ mod tests {
             Some(&Step::Installing {
                 version: "0.1.0".into()
             })
+        );
+    }
+
+    #[test]
+    fn an_installation_waits_for_an_uninstaller_and_goes_on_after_it() {
+        let mut source = source(serve(release_files()), KEY);
+        source.setup = format!(r"Local\ainit.models.setup.test.{}", std::process::id());
+        let name = source.setup.clone();
+        let (taken, held) = std::sync::mpsc::channel();
+        // Another program's uninstaller owns the mutex, then ends without installing anything.
+        let uninstaller = std::thread::spawn(move || {
+            let mutex = win::own_mutex(&name).unwrap();
+            taken.send(()).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            drop(mutex);
+        });
+        held.recv().unwrap();
+        let ran = installs(&source);
+        uninstaller.join().unwrap();
+        assert_eq!(ran.outcome.unwrap().version, "0.1.0");
+        assert_eq!(
+            ran.steps[..2],
+            [Step::WaitingForInstaller, Step::Describing]
         );
     }
 

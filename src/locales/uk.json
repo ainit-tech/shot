@@ -424,6 +424,10 @@
     "modelAlsoFor": "Нею користуються ще: {programs}",
     "modelsStore": "Моделі лежать у {path}: {size} ГБ, на його диску вільно {free} ГБ.",
     "moveStore": "Перенести…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Місце на диску",
+    "modelsMemory": "Зараз у пам’яті",
+    "megabytes": "{size} МБ",
     "modelCardFailedWaits": "Відеокарта не змогла її запустити: модель чекає, доки не виберуть інше місце"
   },
   "guide": {

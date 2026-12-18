@@ -424,6 +424,10 @@
     "modelAlsoFor": "โปรแกรมอื่นที่ใช้ด้วย: {programs}",
     "modelsStore": "โมเดลอยู่ที่ {path}: {size} GB ดิสก์นั้นว่าง {free} GB",
     "moveStore": "ย้าย…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "พื้นที่ดิสก์",
+    "modelsMemory": "อยู่ในหน่วยความจำตอนนี้",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "การ์ดจอรันไม่ได้ โมเดลจะรอจนกว่าจะเลือกที่อื่น"
   },
   "guide": {

@@ -369,23 +369,29 @@ pub(crate) fn launch(
     unreachable!("the second try returns either way")
 }
 
+/// A named mutex this thread owns, of a test: until the thread lets it go or ends.
+#[cfg(test)]
+pub(crate) fn own_mutex(name: &str) -> Option<Handle> {
+    let name = wide(name);
+    // SAFETY: a named mutex, the name ends with its zero and lives through the call.
+    Handle::made(unsafe {
+        windows::Win32::System::Threading::CreateMutexW(None, true, PCWSTR(name.as_ptr()))
+    })
+    .ok()
+}
+
 #[cfg(test)]
 mod tests {
-    use windows::Win32::System::Threading::CreateMutexW;
-
     use super::*;
 
     #[test]
     fn a_mutex_owned_by_another_thread_is_owned_elsewhere_and_a_free_one_isnt() {
         let name = format!(r"Local\ainit.models.test.mutex.{}", std::process::id());
-        let wide_name = wide(&name);
+        let owned_name = name.clone();
         let (owned, release) = std::sync::mpsc::channel();
         let (released, done) = std::sync::mpsc::channel::<()>();
         let owner = std::thread::spawn(move || {
-            // SAFETY: a named mutex this thread owns until told.
-            let mutex =
-                Handle::made(unsafe { CreateMutexW(None, true, PCWSTR(wide_name.as_ptr())) })
-                    .unwrap();
+            let mutex = own_mutex(&owned_name).unwrap();
             owned.send(()).unwrap();
             done.recv().unwrap();
             release_mutex(&mutex);

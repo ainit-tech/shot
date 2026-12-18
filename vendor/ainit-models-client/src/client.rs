@@ -57,7 +57,9 @@ impl Program {
 pub enum Mode {
     /// The installed one, found by the installer's record.
     Installed,
-    /// The trial one: `AINIT_MODELS_EXE` names its `models.exe`.
+    /// A trial one: `AINIT_MODELS_EXE` names its `models.exe`; unset, it is the person's daily
+    /// copy, found above this program's folder ([`pipe::is_daily`](crate::pipe::is_daily)).
+    /// Set to nothing, there is none.
     Trial,
     /// The fake one of a test: [`Fake::mode`](crate::fake::Fake::mode). With the feature `fake`
     /// only, which a program's tests turn on.
@@ -91,9 +93,11 @@ impl Mode {
 }
 
 fn trial_exe() -> Option<PathBuf> {
-    env::var_os("AINIT_MODELS_EXE")
-        .filter(|exe| !exe.is_empty())
-        .map(PathBuf::from)
+    match env::var_os("AINIT_MODELS_EXE") {
+        Some(exe) if exe.is_empty() => None,
+        Some(exe) => Some(PathBuf::from(exe)),
+        None => crate::pipe::daily_above(&env::current_exe().ok()?),
+    }
 }
 
 /// The state of the model program, as a subscription to `status` brings it

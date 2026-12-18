@@ -424,6 +424,10 @@
     "modelAlsoFor": "함께 쓰는 프로그램: {programs}",
     "modelsStore": "모델 위치: {path} · {size}GB, 해당 디스크 여유 공간 {free}GB.",
     "moveStore": "옮기기…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "디스크 공간",
+    "modelsMemory": "지금 메모리에 있음",
+    "megabytes": "{size}MB",
     "modelCardFailedWaits": "그래픽 카드에서 실행할 수 없어 다른 위치를 고를 때까지 모델이 기다립니다"
   },
   "guide": {

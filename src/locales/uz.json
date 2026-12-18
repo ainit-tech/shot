@@ -424,6 +424,10 @@
     "modelAlsoFor": "Undan yana foydalanadi: {programs}",
     "modelsStore": "Modellar {path} papkasida: {size} GB, uning diskida {free} GB boʻsh.",
     "moveStore": "Koʻchirish…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Diskdagi joy",
+    "modelsMemory": "Hozir xotirada",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Videokarta uni ishga tushira olmadi: boshqa joy tanlanmaguncha model kutadi"
   },
   "guide": {

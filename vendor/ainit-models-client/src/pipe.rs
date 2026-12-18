@@ -8,9 +8,11 @@
 //! waits for its own end, or for this side to close the pipe.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+
+use sha2::{Digest, Sha256};
 
 use windows::Win32::Foundation::{
     ERROR_BROKEN_PIPE, ERROR_FILE_NOT_FOUND, ERROR_IO_PENDING, ERROR_NO_DATA, ERROR_PIPE_BUSY,
@@ -38,25 +40,63 @@ use windows::core::PCWSTR;
 
 use crate::win::{self, Event, Handle, Woke, os_error, wide};
 
-/// The name of the pipe: `\\.\pipe\ainit.models.<SID>`, or `\\.\pipe\ainit.models.trial.<SID>`
-/// for the trial model program.
-pub fn name(trial: bool) -> io::Result<String> {
-    let trial = if trial { "trial." } else { "" };
-    Ok(format!(
-        r"\\.\pipe\ainit.models.{trial}{}",
-        win::user_sid()?
-    ))
+/// The name of the installed model program's pipe: `\\.\pipe\ainit.models.<SID>`.
+pub fn name() -> io::Result<String> {
+    Ok(format!(r"\\.\pipe\ainit.models.{}", win::user_sid()?))
+}
+
+/// The name of a trial model program's pipe: `\\.\pipe\ainit.models.trial.<SID>` for the
+/// person's daily copy ([`is_daily`]), and that name with the sum of its path after it for any
+/// other, so that a trial copy of a developer never meets the one the person works with.
+pub fn trial_name(exe: &Path) -> io::Result<String> {
+    let sid = win::user_sid()?;
+    if is_daily(exe) {
+        return Ok(format!(r"\\.\pipe\ainit.models.trial.{sid}"));
+    }
+    let place = std::fs::canonicalize(exe).unwrap_or_else(|_| exe.to_owned());
+    let sum = Sha256::digest(place.to_string_lossy().to_lowercase());
+    let sum: String = sum[..6].iter().map(|byte| format!("{byte:02x}")).collect();
+    Ok(format!(r"\\.\pipe\ainit.models.trial.{sid}.{sum}"))
+}
+
+/// Where the daily copy of the trial model program lies in its repository: the one the person's
+/// own trial builds of programs talk to every day (`docs/transition.md`, section 4).
+const DAILY: &str = r"models\tmp\preview\models.exe";
+
+/// Whether a `models.exe` is the daily copy.
+pub fn is_daily(exe: &Path) -> bool {
+    let place = exe.to_string_lossy().replace('/', r"\").to_lowercase();
+    place.ends_with(&format!(r"\{DAILY}"))
+}
+
+/// The daily copy for a program a person runs: the nearest above its folder, whether its file is
+/// there now or not. Nothing for a test of cargo, a debug build or an example, which a
+/// developer runs: they name their own copy in `AINIT_MODELS_EXE`.
+pub(crate) fn daily_above(program: &Path) -> Option<PathBuf> {
+    let folder = program.parent()?;
+    let last = folder.file_name()?.to_string_lossy().to_lowercase();
+    if ["deps", "debug", "examples"].contains(&last.as_str()) {
+        return None;
+    }
+    folder
+        .ancestors()
+        .map(|above| above.join(DAILY))
+        .find(|daily| daily.parent().is_some_and(Path::is_dir))
 }
 
 /// The mutex of the model program that serves a pipe: `Local\ainit.models` and
-/// `Local\ainit.models.trial` for the pipes of their names. A pipe named by `AINIT_MODELS_PIPE`
-/// has a mutex of its own name, so that tests run model programs side by side.
-pub fn mutex_of(pipe: &str, trial: bool) -> String {
-    let named = env_pipe().is_some_and(|named| named == pipe);
-    match pipe.rsplit('\\').next() {
-        Some(leaf) if named && !leaf.is_empty() => format!(r"Local\{leaf}"),
-        _ if trial => r"Local\ainit.models.trial".into(),
-        _ => r"Local\ainit.models".into(),
+/// `Local\ainit.models.trial` for the installed one and the daily copy. Any other — a pipe that
+/// `AINIT_MODELS_PIPE` names, a developer's trial copy — has a mutex of its pipe's name, so that
+/// they run side by side.
+pub fn mutex_of(pipe: &str) -> String {
+    let leaf = pipe.rsplit('\\').next().unwrap_or(pipe);
+    let sid = win::user_sid().unwrap_or_default();
+    if leaf == format!("ainit.models.{sid}") {
+        r"Local\ainit.models".into()
+    } else if leaf == format!("ainit.models.trial.{sid}") {
+        r"Local\ainit.models.trial".into()
+    } else {
+        format!(r"Local\{leaf}")
     }
 }
 
@@ -481,14 +521,89 @@ mod tests {
     fn a_name_carries_the_account() {
         let sid = win::user_sid().unwrap();
         assert!(sid.starts_with("S-1-"), "{sid}");
+        assert_eq!(name().unwrap(), format!(r"\\.\pipe\ainit.models.{sid}"));
+        let daily = Path::new(r"F:\code\ainit\models\tmp\preview\models.exe");
         assert_eq!(
-            name(false).unwrap(),
-            format!(r"\\.\pipe\ainit.models.{sid}")
-        );
-        assert_eq!(
-            name(true).unwrap(),
+            trial_name(daily).unwrap(),
             format!(r"\\.\pipe\ainit.models.trial.{sid}")
         );
+        assert_eq!(mutex_of(&name().unwrap()), r"Local\ainit.models");
+        assert_eq!(
+            mutex_of(&trial_name(daily).unwrap()),
+            r"Local\ainit.models.trial"
+        );
+        assert_eq!(
+            mutex_of(r"\\.\pipe\ainit.models.test.1.2"),
+            r"Local\ainit.models.test.1.2"
+        );
+    }
+
+    /// A folder of its own for a test, gone with it.
+    struct Place(PathBuf);
+
+    impl Place {
+        fn new(name: &str) -> Place {
+            let folder = std::env::temp_dir()
+                .join(format!("ainit-models-pipe-{}-{name}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&folder);
+            std::fs::create_dir_all(&folder).unwrap();
+            Place(folder)
+        }
+
+        fn file(&self, path: &str) -> PathBuf {
+            let file = self.0.join(path);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, b"").unwrap();
+            file
+        }
+    }
+
+    impl Drop for Place {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn a_copy_of_a_developer_has_a_pipe_of_its_own_by_its_path() {
+        let place = Place::new("trial");
+        let one = place.file(r"models\target\debug\models.exe");
+        let other = place.file(r"models\target\release\models.exe");
+        let name = trial_name(&one).unwrap();
+        assert_ne!(name, trial_name(&other).unwrap());
+        assert!(
+            name.starts_with(&trial_name(Path::new(r"C:\models\tmp\preview\models.exe")).unwrap())
+        );
+        // However the path is written, the client and the model program say the same name.
+        let winding = place.0.join(r"models\target\release\..\debug\MODELS.exe");
+        assert_eq!(trial_name(&winding).unwrap(), name);
+        assert_eq!(mutex_of(&name), format!(r"Local\{}", &name[9..]));
+        assert!(!is_daily(&one));
+        assert!(is_daily(Path::new(
+            "f:/Ainit/Models/tmp/preview/models.exe"
+        )));
+        assert!(!is_daily(Path::new(
+            r"F:\ainit\models\tmp\preview\other.exe"
+        )));
+    }
+
+    #[test]
+    fn a_program_a_person_runs_finds_the_daily_copy_above_it() {
+        let place = Place::new("daily");
+        let taskbar = place.file(r"ainit\taskbar\target\release\taskbar.exe");
+        let agent = place.file(r"ainit\agent\tmp\preview\agent.exe");
+        assert_eq!(daily_above(&taskbar), None, "the model program isn't there");
+        let daily = place.file(r"ainit\models\tmp\preview\models.exe");
+        assert_eq!(daily_above(&taskbar).unwrap(), daily);
+        assert_eq!(daily_above(&agent).unwrap(), daily);
+        // A developer's runs never meet the person's copy by themselves.
+        for own in [
+            r"ainit\taskbar\target\debug\taskbar.exe",
+            r"ainit\taskbar\target\debug\deps\taskbar-1234.exe",
+            r"ainit\models\target\debug\examples\try.exe",
+        ] {
+            assert_eq!(daily_above(&place.file(own)), None, "{own}");
+        }
     }
 
     #[test]

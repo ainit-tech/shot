@@ -424,6 +424,10 @@
     "modelAlsoFor": "Cũng được dùng bởi {programs}",
     "modelsStore": "Các mô hình nằm trong {path}: {size} GB, ổ đĩa của nó còn trống {free} GB.",
     "moveStore": "Di chuyển…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Dung lượng đĩa",
+    "modelsMemory": "Đang trong bộ nhớ",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Card đồ họa không chạy được mô hình: mô hình chờ cho đến khi chọn nơi khác"
   },
   "guide": {

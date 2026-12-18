@@ -424,6 +424,10 @@
     "modelAlsoFor": "اسے یہ بھی استعمال کرتے ہیں: {programs}",
     "modelsStore": "ماڈل {path} میں ہیں: {size} GB، اس کی ڈسک پر {free} GB خالی ہے۔",
     "moveStore": "منتقل کریں…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "ڈسک کی جگہ",
+    "modelsMemory": "اب میموری میں",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "گرافکس کارڈ اسے نہیں چلا سکا: کوئی اور جگہ چنے جانے تک ماڈل انتظار کرے گا"
   },
   "guide": {

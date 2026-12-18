@@ -424,6 +424,10 @@
     "modelAlsoFor": "Használja még: {programs}",
     "modelsStore": "A modellek helye: {path}: {size} GB, a lemezén {free} GB szabad.",
     "moveStore": "Áthelyezés…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Lemezterület",
+    "modelsMemory": "Most a memóriában",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "A videokártya nem tudta futtatni: a modell vár, amíg másik helyet nem választanak"
   },
   "guide": {

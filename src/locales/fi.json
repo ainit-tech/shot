@@ -424,6 +424,10 @@
     "modelAlsoFor": "Käytössä myös: {programs}",
     "modelsStore": "Mallit ovat kansiossa {path}: {size} Gt, sen levyllä vapaana {free} Gt.",
     "moveStore": "Siirrä…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Levytila",
+    "modelsMemory": "Nyt muistissa",
+    "megabytes": "{size} Mt",
     "modelCardFailedWaits": "Näytönohjain ei pystynyt ajamaan sitä: malli odottaa, kunnes valitaan muu paikka"
   },
   "guide": {

@@ -424,6 +424,10 @@
     "modelAlsoFor": "အသုံးပြုနေသော အခြားပရိုဂရမ်များ- {programs}",
     "modelsStore": "မော်ဒယ်များသည် {path} တွင် ရှိသည်- {size} GB၊ ၎င်း၏ ဒစ်ခ်တွင် {free} GB လွတ်နေသည်။",
     "moveStore": "ရွှေ့ရန်…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "ဒစ်ခ်နေရာ",
+    "modelsMemory": "ယခု မှတ်ဉာဏ်တွင်",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "ဂရပ်ဖစ်ကတ်က မလုပ်ဆောင်နိုင်ပါ- အခြားနေရာ ရွေးချယ်သည်အထိ မော်ဒယ်က စောင့်နေမည်"
   },
   "guide": {

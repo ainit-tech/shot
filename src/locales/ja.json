@@ -424,6 +424,10 @@
     "modelAlsoFor": "ほかに使っているプログラム: {programs}",
     "modelsStore": "モデルの場所: {path} · {size} GB、そのディスクの空き {free} GB。",
     "moveStore": "移動…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "ディスク容量",
+    "modelsMemory": "現在メモリ上",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "グラフィックカードでは実行できませんでした: 別の場所を選ぶまでモデルは待機します"
   },
   "guide": {

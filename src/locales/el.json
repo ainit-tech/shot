@@ -424,6 +424,10 @@
     "modelAlsoFor": "Το χρησιμοποιεί επίσης: {programs}",
     "modelsStore": "Τα μοντέλα βρίσκονται στο {path}: {size} GB, {free} GB ελεύθερα στον δίσκο του.",
     "moveStore": "Μετακίνηση…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Χώρος στον δίσκο",
+    "modelsMemory": "Τώρα στη μνήμη",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Η κάρτα γραφικών δεν μπόρεσε να το εκτελέσει: το μοντέλο περιμένει να επιλεγεί άλλη θέση"
   },
   "guide": {

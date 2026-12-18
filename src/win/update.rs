@@ -360,7 +360,7 @@ pub fn describe() -> Value {
 }
 
 /// Whether the program runs from where its installer put it.
-fn installed() -> bool {
+pub fn installed() -> bool {
     let (Ok(exe), Some(local)) = (std::env::current_exe(), std::env::var_os("LOCALAPPDATA")) else { return false };
     let home = PathBuf::from(local).join("Programs").join("ainitShot");
     exe.parent().is_some_and(|folder| folder.to_string_lossy().eq_ignore_ascii_case(&home.to_string_lossy()))

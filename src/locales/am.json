@@ -424,6 +424,10 @@
     "modelAlsoFor": "የሚጠቀሙበት ሌሎች፦ {programs}",
     "modelsStore": "ሞዴሎቹ በ {path} ውስጥ ናቸው፦ {size} ጊባ፣ በዲስኩ ላይ {free} ጊባ ነፃ ነው።",
     "moveStore": "አንቀሳቅስ…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "የዲስክ ቦታ",
+    "modelsMemory": "አሁን በማህደረ ትውስታ ውስጥ",
+    "megabytes": "{size} ሜባ",
     "modelCardFailedWaits": "የግራፊክስ ካርዱ ሊያሄደው አልቻለም፤ ሌላ ቦታ እስኪመረጥ ሞዴሉ ይጠብቃል"
   },
   "guide": {

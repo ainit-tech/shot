@@ -424,6 +424,10 @@
     "modelAlsoFor": "Ook gebruikt door {programs}",
     "modelsStore": "De modellen staan in {path}: {size} GB, {free} GB vrij op de schijf.",
     "moveStore": "Verplaatsen…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Schijfruimte",
+    "modelsMemory": "Nu in het geheugen",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "De videokaart kon het niet uitvoeren: het model wacht tot er een andere plek wordt gekozen"
   },
   "guide": {

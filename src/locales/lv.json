@@ -424,6 +424,10 @@
     "modelAlsoFor": "To izmanto arī {programs}",
     "modelsStore": "Modeļi atrodas {path}: {size} GB, tā diskā brīvi {free} GB.",
     "moveStore": "Pārvietot…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Vieta diskā",
+    "modelsMemory": "Tagad atmiņā",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Videokarte to nevarēja palaist: modelis gaida, līdz tiks izvēlēta cita vieta"
   },
   "guide": {

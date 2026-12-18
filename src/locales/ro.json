@@ -424,6 +424,10 @@
     "modelAlsoFor": "Îl folosește și {programs}",
     "modelsStore": "Modelele sunt în {path}: {size} GB, {free} GB liberi pe discul său.",
     "moveStore": "Mutați…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Spațiu pe disc",
+    "modelsMemory": "Acum în memorie",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Placa video nu l-a putut rula: modelul așteaptă până se alege alt loc"
   },
   "guide": {

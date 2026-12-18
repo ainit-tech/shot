@@ -29,7 +29,7 @@ use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
 
 use super::handover::{self, Answer, Given, What};
-use super::{app, overlay, preferences};
+use super::{app, overlay, preferences, update};
 use crate::blocks::{self, Tree};
 use crate::geometry::Rect;
 use crate::image::Image;
@@ -138,7 +138,8 @@ struct Wish {
     kept: [bool; 2],
     /// Whether the screen is frozen.
     frozen: bool,
-    /// Whether the wants may go: what ainitShot 0.2.11 downloaded has been given first.
+    /// Whether the wants and the holds may go: what ainitShot 0.2.11 downloaded has been given
+    /// first, and the devices of its settings carried over.
     named: bool,
 }
 
@@ -160,12 +161,23 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The installed ainit Models, or a trial one where `AINIT_MODELS_EXE` names its `models.exe`.
+/// The installed ainit Models for the program its installer put in place. A build run from
+/// anywhere else runs beside that program and talks to a trial ainit Models, so that the wants and
+/// the models of the installed programs stay theirs: to the one `AINIT_MODELS_EXE` names, where
+/// the installed program goes too if it is set, or to the daily copy the client finds above the
+/// build's folder.
 fn mode() -> Mode {
-    match std::env::var_os("AINIT_MODELS_EXE") {
-        Some(exe) if !exe.is_empty() => Mode::Trial,
-        _ => Mode::Installed,
-    }
+    if trial_named() || !update::installed() { Mode::Trial } else { Mode::Installed }
+}
+
+/// Whether `AINIT_MODELS_EXE` names the `models.exe` of a trial ainit Models.
+fn trial_named() -> bool {
+    std::env::var_os("AINIT_MODELS_EXE").is_some_and(|exe| !exe.is_empty())
+}
+
+/// Whether the program installs ainit Models where it isn't there: a trial one isn't installed.
+fn installs() -> bool {
+    matches!(mode(), Mode::Installed)
 }
 
 fn program() -> Program {
@@ -174,17 +186,17 @@ fn program() -> Program {
 
 /// Reaches ainit Models for the program's window, as the settings want the features: what
 /// ainitShot 0.2.11 downloaded is given first and the devices of its settings carried over, and
-/// the wants go after them.
+/// the wants and the holds go after them, so that no model starts to load where its device isn't.
 pub fn start(window: HWND, settings: &Settings) {
     WINDOW.store(window, Ordering::Release);
     wish(settings);
-    let installed = matches!(mode(), Mode::Installed);
+    let installed = update::installed();
     let models = MODELS.get_or_init(|| Models::connect(program(), mode()));
     listen(models);
     let devices = [settings.privacy_filter_on_graphics_card, settings.blocks_on_graphics_card];
     thread::spawn(move || {
-        // A trial program of models runs beside the installed ainitShot, whose files and settings
-        // stay its own.
+        // The old files and settings are the installed program's: a build run beside it leaves them
+        // to it.
         if installed {
             hand_over(models, &handover::folder());
             if devices.iter().any(Option::is_some) && carry_over(models, devices) {
@@ -193,8 +205,8 @@ pub fn start(window: HWND, settings: &Settings) {
         }
         lock(&WISH).named = true;
         name(models);
+        hold(models);
     });
-    hold(models);
 }
 
 /// The settings have changed: the wants and the holds follow them.
@@ -248,7 +260,7 @@ fn hold(models: &Models) {
     for feature in Feature::ALL {
         let place = feature.place();
         let kept = wish.kept[place];
-        let wanted = wish.wanted[place] && (kept || wish.frozen);
+        let wanted = wish.named && wish.wanted[place] && (kept || wish.frozen);
         let urgency = feature.urgency(kept);
         match &holds[place] {
             Some((_, held)) if wanted && *held == urgency => {}
@@ -588,6 +600,15 @@ pub fn move_store(folder: std::path::PathBuf) {
     }
 }
 
+/// Asks ainit Models, as its updates in the section Models ask, to look for its new version now, or
+/// to install the one it has ready: the window hears in the state how it goes, and the client
+/// connects again once the new version runs.
+pub fn update_program(install: bool) {
+    if let Some(models) = MODELS.get() {
+        drop(if install { models.install_update() } else { models.check_update() });
+    }
+}
+
 /// How the installation of ainit Models from the section Models goes, for the page.
 static INSTALL: Mutex<Value> = Mutex::new(Value::Null);
 
@@ -595,7 +616,7 @@ static INSTALL: Mutex<Value> = Mutex::new(Value::Null);
 /// from its site, checked by its signature, and runs quietly. The window hears how it goes; once
 /// it is installed, the program reaches it by itself, and the handover goes on.
 pub fn install() {
-    let Some(models) = MODELS.get() else { return };
+    let Some(models) = MODELS.get().filter(|_| installs()) else { return };
     if lock(&INSTALL)["state"].as_str().is_some_and(|state| !["failed", "installed"].contains(&state)) {
         return;
     }
@@ -632,19 +653,22 @@ pub fn placement(name: &str) -> Option<Placement> {
     }
 }
 
-/// For tests of what uses a model: wants the feature of a trial ainit Models, never of the
-/// installed one, whose models are the user's, and waits a minute at most for its model to be
-/// there; whether it is.
+/// For tests of what uses a model: wants the features of a trial ainit Models, never of the
+/// installed one, whose models are the user's, and waits a minute at most for the model of this
+/// one to be there; whether it is. Another trial ainit Models may give the files
+/// ([`crate::contracts::copied`]).
 #[cfg(test)]
 pub fn wait_for(feature: Feature) -> bool {
-    if !matches!(mode(), Mode::Trial) {
+    if !trial_named() {
         println!("Without a trial ainit Models, which AINIT_MODELS_EXE names, the program goes without its models.");
         return false;
     }
     let models = MODELS.get_or_init(|| Models::connect(program(), Mode::Trial));
+    crate::contracts::copied(models);
     {
+        // Both: a model nobody wants any more is removed from the store.
         let mut wish = lock(&WISH);
-        wish.wanted[feature.place()] = true;
+        wish.wanted = [true; 2];
         wish.named = true;
     }
     name(models);
@@ -661,7 +685,7 @@ pub fn wait_for(feature: Feature) -> bool {
 
 /// The state for the settings window: whether ainit Models is there, and for each feature its
 /// model, its files, where it runs and how the program holds it; with the window open, the store,
-/// the memory and ainit Models itself too.
+/// the models in memory and ainit Models itself too.
 pub fn describe() -> Value {
     let all = ALL.view();
     let view = if all.state.is_null() { WANTS.view() } else { all };
@@ -669,6 +693,7 @@ pub fn describe() -> Value {
     let held = |feature: Feature| holds[feature.place()].as_ref().map(|(holding, _)| holding.state());
     let mut described = describe_in(&view, [held(Feature::Filter), held(Feature::Blocks)]);
     described["install"] = lock(&INSTALL).clone();
+    described["installs"] = json!(installs());
     described
 }
 
@@ -686,7 +711,7 @@ fn describe_in(view: &View, held: [Option<HoldState>; 2]) -> Value {
         "version": state["version"],
         "update": state["update"],
         "store": state["store"],
-        "memory": state["memory"],
+        "loaded": loaded(state),
         "programs": state["programs"],
     });
     for (feature, hold) in Feature::ALL.into_iter().zip(held) {
@@ -703,6 +728,31 @@ fn describe_in(view: &View, held: [Option<HoldState>; 2]) -> Value {
         described[feature.name()] = model;
     }
     described
+}
+
+/// The models in memory now, whichever programs they are for: each by its name, with the device it
+/// is loaded on, the memory it takes there, and the names of the programs that hold it.
+fn loaded(state: &Value) -> Vec<Value> {
+    let holders = |id: &str| -> Vec<String> {
+        let holds = state["holds"].as_object().into_iter().flat_map(|holds| holds.values());
+        let mut programs: Vec<String> = holds
+            .filter(|hold| hold["model"] == id)
+            .filter_map(|hold| hold["program"].as_str())
+            .map(|program| state["programs"][program]["name"].as_str().unwrap_or(program).to_string())
+            .collect();
+        programs.sort();
+        programs.dedup();
+        programs
+    };
+    let models = state["models"].as_object().into_iter().flatten();
+    models
+        .filter(|(_, model)| model["loaded"].is_object())
+        .map(|(id, model)| {
+            let place = &model["loaded"];
+            let memory = if place["device"] == "card" { "vram_mb" } else { "ram_mb" };
+            json!({ "name": model["name"], "device": place["device"], "mb": place[memory], "programs": holders(id) })
+        })
+        .collect()
 }
 
 fn hold_json(hold: &HoldState) -> Value {
@@ -789,6 +839,31 @@ mod tests {
         let described = describe_in(&away, [None, None]);
         assert_eq!((described["reach"].as_str(), described["known"].as_bool()), (Some("not_installed"), Some(false)));
         assert_eq!(described["blocks"], json!({"hold": null}));
+    }
+
+    /// The models in memory are shown whichever programs they are for, each with the programs that
+    /// hold it, once each.
+    #[test]
+    fn the_settings_window_sees_the_models_in_memory() {
+        let mut state = state();
+        state["programs"] = json!({"ainitShot": {"name": "ainitShot"}, "ainitTaskbar": {"name": "Taskbar"}});
+        state["models"]["ainitshot-blocks@0.10-alpha"]["loaded"] = json!({"device": "card", "ram_mb": 120, "vram_mb": 480});
+        state["models"]["qwen3-0.6b@79346d3"]["name"] = json!("Qwen3-0.6B");
+        state["models"]["qwen3-0.6b@79346d3"]["loaded"] = json!({"device": "processor", "ram_mb": 860, "vram_mb": 0});
+        state["holds"] = json!({
+            "h1": {"program": "ainitShot", "model": "ainitshot-blocks@0.10-alpha", "state": "ready"},
+            "h2": {"program": "ainitTaskbar", "model": "qwen3-0.6b@79346d3", "state": "ready"},
+            "h3": {"program": "ainitTaskbar", "model": "qwen3-0.6b@79346d3", "state": "ready"},
+            "h4": {"program": "ainitShot", "task": "find_private/1", "state": "waiting"}
+        });
+        assert_eq!(
+            json!(loaded(&state)),
+            json!([
+                {"name": "ainitShot Blocks", "device": "card", "mb": 480, "programs": ["ainitShot"]},
+                {"name": "Qwen3-0.6B", "device": "processor", "mb": 860, "programs": ["Taskbar"]}
+            ])
+        );
+        assert_eq!(loaded(&Value::Null), Vec::<Value>::new());
     }
 
     /// The blocks of an answer become the tree's frames, in the window's pixels.
@@ -941,6 +1016,99 @@ mod tests {
         let carrying = thread::spawn(move || carry_over(&models, [None, Some(true)]));
         fake.request("settings").fail(ErrorKind::Busy, json!({"retry_ms": 100}));
         assert!(!carrying.join().unwrap(), "carried over at the next start");
+    }
+
+    /// The first start after the update from ainitShot 0.2.11, whole, against a trial ainit Models
+    /// with no data yet: the old folder goes over by its files, the filter's one begun and then
+    /// downloaded on, the blocks' one marked as failed by the card; the devices of the old
+    /// settings go after them, then the wants, and both features have their models and answer.
+    /// `MODELS_FROM` names the data of another trial ainit Models, from which the old folder is
+    /// made: `AINIT_MODELS_EXE=<models.exe> AINIT_MODELS_DATA=<no folder yet> MODELS_FROM=<data>
+    /// cargo test -p ainitshot an_update_from -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn an_update_from_0_2_11_brings_its_models_over() {
+        let data = PathBuf::from(std::env::var_os("AINIT_MODELS_DATA").expect("AINIT_MODELS_DATA names a folder"));
+        assert!(trial_named() && !data.exists(), "a trial ainit Models with no data yet");
+        let old = data.with_extension("old").join("models");
+        let _ = fs::remove_dir_all(old.parent().unwrap());
+        let from = PathBuf::from(std::env::var_os("MODELS_FROM").expect("MODELS_FROM names the data of a trial ainit Models"));
+        let files = crate::contracts::files_in(&from);
+        for (place, name, id) in handover::FILES {
+            let (_, file) = files.iter().find(|(there, _)| there == id).unwrap_or_else(|| panic!("{id} isn't in {}", from.display()));
+            fs::create_dir_all(old.join(place)).unwrap();
+            fs::copy(file, old.join(place).join(name)).unwrap();
+        }
+        // The download of the filter broke off a little before its end.
+        let whole = old.join(r"privacy-filter\model_q4.onnx_data");
+        let begun = old.join(r"privacy-filter\model_q4.onnx_data.part");
+        fs::rename(&whole, &begun).unwrap();
+        let size = fs::metadata(&begun).unwrap().len();
+        fs::File::options().write(true).open(&begun).unwrap().set_len(size - 300_000).unwrap();
+        // The card took the program down with the model of blocks: its mark holds the number of a
+        // process that is gone.
+        let mut gone = std::process::Command::new("cmd").args(["/c", "exit"]).spawn().unwrap();
+        let number = gone.id();
+        gone.wait().unwrap();
+        fs::write(old.join("blocks.trying-the-card"), number.to_string()).unwrap();
+
+        let models = MODELS.get_or_init(|| Models::connect(program(), Mode::Trial));
+        lock(&WISH).wanted = [true; 2];
+        listen(models);
+        let started = Instant::now();
+        hand_over(models, &old);
+        println!("given in {:.1?}", started.elapsed());
+        assert!(!old.exists(), "the old folder went");
+        assert!(carry_over(models, [Some(false), Some(true)]));
+        lock(&WISH).named = true;
+        name(models);
+        let until = Instant::now() + Duration::from_secs(300);
+        while !Feature::ALL.into_iter().all(ready) {
+            assert!(Instant::now() < until, "{:#}", describe());
+            thread::sleep(Duration::from_millis(100));
+        }
+        println!("ready after {:.1?}", started.elapsed());
+        let described = describe();
+        assert_eq!((described["filter"]["device"].as_str(), described["blocks"]["device"].as_str()), (Some("processor"), Some("auto")));
+        assert_eq!(described["blocks"]["card_failed"], true, "{described:#}");
+        assert_ne!(described["filter"]["card_failed"], true);
+
+        // Kept loaded all the time, as the settings have them by default.
+        lock(&WISH).kept = [true; 2];
+        hold(models);
+        let on = |feature: Feature| describe()[feature.name()]["hold"]["device"].as_str().map(String::from);
+        while Feature::ALL.into_iter().any(|feature| on(feature).is_none()) {
+            assert!(Instant::now() < until, "{:#}", describe());
+            thread::sleep(Duration::from_millis(100));
+        }
+        println!("loaded after {:.1?}", started.elapsed());
+        assert_eq!((on(Feature::Filter).as_deref(), on(Feature::Blocks).as_deref()), (Some("processor"), Some("processor")));
+        let text = "Позвоните Ивану Петрову: +7 912 345-67-89";
+        let found = find(text).unwrap().unwrap();
+        println!("{:?}", found.iter().map(|found| (&text[found.range.clone()], found.kind)).collect::<Vec<_>>());
+        assert!(found.iter().any(|found| found.kind == Kind::Person), "{found:?}");
+        let picture = window_with_two_panels();
+        let tree = blocks(picture, 1.0).unwrap().unwrap();
+        println!("{:?}", tree.rects());
+        assert!(!tree.rects().is_empty());
+        let _ = fs::remove_dir_all(old.parent().unwrap());
+    }
+
+    /// A window drawn plain: a title over a list on the left and a panel on the right.
+    fn window_with_two_panels() -> Image {
+        let (width, height) = (1000u32, 700u32);
+        let colour = |x: u32, y: u32| -> [u8; 4] {
+            let row = y > 60 && y % 40 < 26 && x > 30 && x < 270;
+            let panel = (330..960).contains(&x) && (90..660).contains(&y);
+            match () {
+                _ if y < 40 => [90, 60, 40, 255],
+                _ if row => [225, 205, 190, 255],
+                _ if panel => [255, 255, 255, 255],
+                _ => [240, 240, 240, 255],
+            }
+        };
+        let pixels = (0..height).flat_map(|y| (0..width).flat_map(move |x| colour(x, y))).collect();
+        Image { width, height, pixels }
     }
 
     /// The state comes as ainit Models sends it, and a view keeps it whole.

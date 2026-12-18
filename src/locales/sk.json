@@ -424,6 +424,10 @@
     "modelAlsoFor": "Používa ho aj {programs}",
     "modelsStore": "Modely sú v {path}: {size} GB, na jeho disku je voľných {free} GB.",
     "moveStore": "Presunúť…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Miesto na disku",
+    "modelsMemory": "Teraz v pamäti",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Grafická karta ho nedokázala spustiť: model čaká, kým nevyberiete iné miesto"
   },
   "guide": {

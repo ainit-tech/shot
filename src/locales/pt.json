@@ -424,6 +424,10 @@
     "modelAlsoFor": "Também usado por {programs}",
     "modelsStore": "Os modelos ficam em {path}: {size} GB, {free} GB livres no disco.",
     "moveStore": "Mover…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Espaço em disco",
+    "modelsMemory": "Na memória agora",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "A placa de vídeo não conseguiu executá-lo: o modelo espera até que outro lugar seja escolhido"
   },
   "guide": {

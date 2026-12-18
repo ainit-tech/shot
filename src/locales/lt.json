@@ -424,6 +424,10 @@
     "modelAlsoFor": "Taip pat naudoja {programs}",
     "modelsStore": "Modeliai yra {path}: {size} GB, jo diske laisva {free} GB.",
     "moveStore": "Perkelti…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Vieta diske",
+    "modelsMemory": "Dabar atmintyje",
+    "megabytes": "{size} MB",
     "modelCardFailedWaits": "Vaizdo plokštė negalėjo jo paleisti: modelis laukia, kol bus pasirinkta kita vieta"
   },
   "guide": {

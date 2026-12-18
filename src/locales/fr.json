@@ -424,6 +424,10 @@
     "modelAlsoFor": "Aussi utilisé par {programs}",
     "modelsStore": "Les modèles se trouvent dans {path} : {size} Go, {free} Go libres sur son disque.",
     "moveStore": "Déplacer…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Espace disque",
+    "modelsMemory": "En mémoire maintenant",
+    "megabytes": "{size} Mo",
     "modelCardFailedWaits": "La carte graphique n’a pas pu l’exécuter : le modèle attend qu’un autre emplacement soit choisi"
   },
   "guide": {

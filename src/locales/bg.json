@@ -424,6 +424,10 @@
     "modelAlsoFor": "Използват го още: {programs}",
     "modelsStore": "Моделите са в {path}: {size} ГБ, на диска му има {free} ГБ свободни.",
     "moveStore": "Преместване…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Място на диска",
+    "modelsMemory": "Сега в паметта",
+    "megabytes": "{size} МБ",
     "modelCardFailedWaits": "Видеокартата не успя да го изпълни: моделът чака да се избере друго място"
   },
   "guide": {

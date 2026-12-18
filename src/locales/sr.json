@@ -424,6 +424,10 @@
     "modelAlsoFor": "Користе га и: {programs}",
     "modelsStore": "Модели су у {path}: {size} ГБ, на његовом диску је слободно {free} ГБ.",
     "moveStore": "Премести…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Простор на диску",
+    "modelsMemory": "Сада у меморији",
+    "megabytes": "{size} МБ",
     "modelCardFailedWaits": "Графичка картица није могла да га покрене: модел чека док се не изабере друго место"
   },
   "guide": {

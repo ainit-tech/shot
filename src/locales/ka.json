@@ -424,6 +424,10 @@
     "modelAlsoFor": "მას ასევე იყენებს: {programs}",
     "modelsStore": "მოდელები არის {path}-ში: {size} გბ, მის დისკზე თავისუფალია {free} გბ.",
     "moveStore": "გადატანა…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "ადგილი დისკზე",
+    "modelsMemory": "ახლა მეხსიერებაში",
+    "megabytes": "{size} მბ",
     "modelCardFailedWaits": "ვიდეობარათმა ვერ გაუშვა: მოდელი ელოდება, სანამ სხვა ადგილს აირჩევენ"
   },
   "guide": {

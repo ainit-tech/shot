@@ -424,6 +424,10 @@
     "modelAlsoFor": "Оны тағы пайдаланады: {programs}",
     "modelsStore": "Модельдер {path} ішінде: {size} ГБ, оның дискісінде {free} ГБ бос.",
     "moveStore": "Көшіру…",
+    "modelsProgram": "ainit Models {version}",
+    "modelsDisk": "Дискідегі орын",
+    "modelsMemory": "Қазір жадта",
+    "megabytes": "{size} МБ",
     "modelCardFailedWaits": "Бейнекарта оны іске қоса алмады: басқа орын таңдалғанша модель күтеді"
   },
   "guide": {
