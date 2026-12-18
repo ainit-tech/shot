@@ -1511,6 +1511,21 @@ mod tests {
         assert!(!stale(3, Device::CardFailed, 3, true));
     }
 
+    /// The handover to the program of models names every file the program downloads, in its
+    /// folder, and the mark of each model.
+    #[test]
+    fn the_handover_names_every_file_downloaded() {
+        use super::super::handover;
+        let named: Vec<_> = handover::FILES.iter().map(|&(place, name, _)| (place, name)).collect();
+        let downloaded: Vec<_> = SHARED.iter().chain(&BLOCKS).chain(&FILTER).map(|file| (file.folder, file.name)).collect();
+        assert_eq!(named.len(), downloaded.len());
+        assert!(downloaded.iter().all(|file| named.contains(file)), "{downloaded:?}");
+        let marks = [Which::Filter, Which::Blocks].map(|which| which.mark().file_name().unwrap().to_str().unwrap().to_string());
+        assert_eq!(handover::MARKS.map(|(name, _)| name.to_string()), marks);
+        assert_eq!(handover::FILTER, format!("openai-privacy-filter@{FILTER_VERSION}"));
+        assert_eq!(handover::BLOCKS, format!("ainitshot-blocks@{BLOCKS_VERSION}"));
+    }
+
     #[test]
     fn the_downloads_are_about_a_gigabyte_and_blocks_a_tenth_of_it() {
         let total: u64 = SHARED.iter().chain(&FILTER).chain(&BLOCKS).map(Download::transfer).sum();

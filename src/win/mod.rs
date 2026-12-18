@@ -13,6 +13,10 @@ mod encoder;
 mod gdi;
 mod grab;
 mod guide;
+// The handover to the program of models, in the tests until the program talks to it.
+#[cfg(test)]
+#[allow(dead_code)]
+mod handover;
 mod hotkey;
 mod http;
 mod invite;
