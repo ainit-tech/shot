@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "ainitshot"
-version = "0.2.11"
+version = "0.2.12"
 dependencies = [
  "ainit-models-client",
  "minisign-verify",
