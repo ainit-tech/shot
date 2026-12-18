@@ -655,13 +655,13 @@ mod tests {
             "programs": { "ainitShot": { "name": "ainitShot" }, "ainitTaskbar": { "name": "Taskbar" } }, "loaded": [],
             "filter": {
                 "id": "openai-privacy-filter@7ffa9a0", "version": "7ffa9a0", "name": "OpenAI Privacy Filter", "size": 945148537,
-                "device": "auto", "hold_in_games": false, "card_failed": false, "wanted_by": ["ainitShot"],
+                "device": "auto", "devices": ["card", "processor"], "hold_in_games": false, "card_failed": false, "wanted_by": ["ainitShot"],
                 "files": { "state": "downloading", "done": 380000000, "total": 945148537, "speed": 12300000 },
                 "hold": { "state": "waiting", "fact": { "reason": "files" } }
             },
             "blocks": {
                 "id": "ainitshot-blocks@0.10-alpha", "version": "0.10-alpha", "name": "ainitShot Blocks", "size": 78662673,
-                "device": "auto", "hold_in_games": false, "card_failed": false, "wanted_by": ["ainitShot"],
+                "device": "auto", "devices": ["card", "processor"], "hold_in_games": false, "card_failed": false, "wanted_by": ["ainitShot"],
                 "files": { "state": "waiting", "reason": "offline", "done": 20000000, "total": 78662673 }, "hold": null
             }
         })
@@ -924,6 +924,15 @@ mod tests {
             heard(failed);
             look("models-cards");
             seen.push(evaluate(&format!("{} + ' | ' + {}", text_of("filter-device-state"), text_of("blocks-device-state"))));
+            // A model that runs only on the processor here, as without a graphics card, has no place to
+            // choose and nothing to keep on the card in games.
+            let mut alone = there.clone();
+            ainit_models_client::merge(&mut alone, &json!({ "blocks": { "devices": ["processor"] } }));
+            heard(alone);
+            seen.push(evaluate(&format!(
+                "[{}, {}, {}, {}].join(' ')",
+                shown("filter-place"), shown("filter-games-line"), shown("blocks-place"), shown("blocks-games-line")
+            )));
             // The search finds a model by a word that isn't on the page.
             evaluate("{ const s = document.querySelector('#search'); s.value = 'карточка'; s.dispatchEvent(new Event('input')); }");
             seen.push(evaluate(&format!("{} + ' ' + document.querySelector('nav [data-section=models] .count').textContent", shown("blocks-model"))));
@@ -1053,6 +1062,7 @@ mod tests {
                 "\"Как удобнее | Как удобнее\"",
                 r#""[\"modelDevice:filter:processor\",\"modelDevice:blocks:card\",\"modelInGames:blocks:true\",\"save:false/true\"]""#,
                 "\"Видеокарта не смогла её запустить: работает процессор | Видеокарта не смогла её запустить: модель ждёт, пока не выберут другое место\"",
+                "\"true true false false\"",
                 "\"true 1\"",
                 "\"Модели ainit 0.1.0 | Установлена последняя версия | Проверить обновления | Модели лежат в D:\\\\ainit-models: 1,1 ГБ, на его диске свободно 81,0 ГБ.\"",
                 "\"Доступна версия 0.1.1 | Обновить до 0.1.1\"",

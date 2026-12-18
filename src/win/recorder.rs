@@ -415,15 +415,20 @@ mod tests {
         };
         assert_eq!(run(order("stopped.mp4"), vec![(300, "stop")]).trim(), "nothing");
 
-        // The words come at their times, whether the encoder has started or not: with the other tests
-        // around, it may start after all of them, and then there is nothing to make.
-        let recording = |n: usize| run(order(&format!("recording-{n}.mp4")), vec![(200, "go"), (1000, "pause"), (500, "resume"), (1000, "stop")]);
-        let said = (0..5).map(recording).find(|said| said.trim() != "nothing").expect("a recording in five tries");
+        // The words come at their times, whether the encoder has started or not: on a busy computer it
+        // may start after all of them, and then there is nothing to make. Each try lasts longer.
+        let recording = |longer: u64| {
+            let words = vec![(200, "go"), (1000, "pause"), (500, "resume"), (1000, "stop")];
+            let words = words.into_iter().map(|(wait, word)| (wait * longer, word)).collect();
+            let said = run(order(&format!("recording-{longer}.mp4")), words);
+            (said.trim() != "nothing").then_some((said, longer as f64))
+        };
+        let (said, longer) = (1..=6).find_map(recording).expect("a recording in six tries");
         let last = said.lines().last().unwrap();
         let made: Made = serde_json::from_str(last.strip_prefix("done ").unwrap_or_else(|| panic!("{said}"))).unwrap();
         eprintln!("{made:?}");
-        // Two seconds, the pause left out.
-        assert!((1.8..2.4).contains(&made.seconds), "{}", made.seconds);
+        // Two seconds, the pause left out, or as many times longer.
+        assert!((1.8..2.4).contains(&(made.seconds / longer)), "{} in a try {longer} times longer", made.seconds);
         // GDI reads the screen here, slower than the card does, and the other tests take the
         // processor and the card's encoder too: alone, it has 60 frames a second.
         assert!(made.frames as f64 > made.seconds * 3.0, "{} frames", made.frames);

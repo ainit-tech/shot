@@ -1775,10 +1775,12 @@ function renderModel(name, model, wanted, kept, programs) {
   if (model.name) $(`#${name}-name`).textContent = model.name;
   $(`#${name}-version`).textContent = model.version || "";
   // A feature that is off, or a model ainit Models doesn't show, has nothing to set; the device
-  // and the games are settings of the model, there once ainit Models names it.
+  // and the games are settings of the model, there once ainit Models names it, and only where it
+  // has more than one place to run: without a graphics card there is nothing to choose.
+  const choice = !!model.id && (model.devices || ["card", "processor"]).length > 1;
   $(`#${name}-body`).classList.toggle("hidden", !known);
-  $(`#${name}-place`).classList.toggle("hidden", !model.id);
-  $(`#${name}-games-line`).classList.toggle("hidden", !model.id);
+  $(`#${name}-place`).classList.toggle("hidden", !choice);
+  $(`#${name}-games-line`).classList.toggle("hidden", !choice);
   for (const button of $$(`#${name}-device [data-device]`)) {
     button.setAttribute("aria-checked", String(button.dataset.device === (model.device || "auto")));
   }

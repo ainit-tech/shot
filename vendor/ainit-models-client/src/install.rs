@@ -172,14 +172,120 @@ pub(crate) fn start(source: Source) -> Events<Step> {
     events.on_drop(move || stopped.store(true, Ordering::Relaxed))
 }
 
-/// A release of the model program, as its description gives it.
-#[derive(Debug, PartialEq, Eq)]
-struct Release {
-    version: String,
+/// A release of the model program, as its signed description gives it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Release {
+    pub version: String,
     url: String,
     name: String,
-    size: u64,
+    pub size: u64,
     sha256: String,
+}
+
+impl Release {
+    /// Whether it is newer than a version, `X.Y.Z`.
+    pub fn newer_than(&self, version: &str) -> bool {
+        numbers_of(&self.version) > numbers_of(version)
+    }
+}
+
+/// The three numbers of a version; nothing if it isn't one.
+fn numbers_of(version: &str) -> Option<[u64; 3]> {
+    let numbers: Vec<u64> = version
+        .split('.')
+        .map(|number| number.parse().ok())
+        .collect::<Option<_>>()?;
+    numbers.try_into().ok()
+}
+
+/// The latest release of the model program: its description, checked by its signature. The
+/// model program looks at it for its own updates too.
+pub fn latest(source: &Source, stopped: &AtomicBool) -> Result<Release, Failure> {
+    let key = PublicKey::from_base64(&source.key)
+        .map_err(|error| Failure::Forged(format!("the key: {error:?}")))?;
+    let manifest = fetch(source, &source.manifest, stopped)?;
+    let manifest_signed = fetch(source, &format!("{}.minisig", source.manifest), stopped)?;
+    let manifest_signature = Signature::decode(&String::from_utf8_lossy(&manifest_signed))
+        .map_err(|error| Failure::Forged(format!("latest.json.minisig: {error:?}")))?;
+    key.verify(&manifest, &manifest_signature, false)
+        .map_err(|_| {
+            Failure::Forged("latest.json isn't signed with the model program's key".into())
+        })?;
+    let release = offer(&manifest, &source.downloads)?;
+    let trusted = format!("{NAME} {}", release.version);
+    if manifest_signature.trusted_comment() != trusted {
+        return Err(Failure::Forged(format!(
+            "latest.json is signed as \"{}\"",
+            manifest_signature.trusted_comment()
+        )));
+    }
+    Ok(release)
+}
+
+/// Downloads the installer of a release into `folder`, checked by its signature, its size and
+/// its sum: what is there after it is what the key signed. `told` hears how far it came.
+pub fn download(
+    source: &Source,
+    release: &Release,
+    folder: &Path,
+    stopped: &AtomicBool,
+    told: &mut dyn FnMut(u64, u64),
+) -> Result<PathBuf, Failure> {
+    let key = PublicKey::from_base64(&source.key)
+        .map_err(|error| Failure::Forged(format!("the key: {error:?}")))?;
+    let trusted = format!("{NAME} {}", release.version);
+    let signed = fetch(source, &format!("{}.minisig", release.url), stopped)?;
+    let signature = signature_of(&signed, &key, &trusted)?;
+    let disk = |error: std::io::Error| Failure::Disk(error.to_string());
+    fs::create_dir_all(folder).map_err(disk)?;
+    let path = folder.join(&release.name);
+    let mut file = File::create(&path).map_err(disk)?;
+    let mut hash = Sha256::new();
+    let mut verifier = key
+        .verify_stream(&signature)
+        .map_err(|error| Failure::Forged(format!("{error:?}")))?;
+    let (mut done, mut last) = (0_u64, 0_u64);
+    told(done, release.size);
+    crate::http::get(
+        &release.url,
+        source.port(),
+        release.size,
+        stopped,
+        &mut |piece| {
+            file.write_all(piece).map_err(disk)?;
+            hash.update(piece);
+            verifier.update(piece);
+            done += piece.len() as u64;
+            if done - last >= 1 << 20 || done == release.size {
+                last = done;
+                told(done, release.size);
+            }
+            Ok(())
+        },
+    )?;
+    file.flush().map_err(disk)?;
+    drop(file);
+    let sha256: String = hash
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    if done != release.size || sha256 != release.sha256 {
+        return Err(Failure::Forged(format!(
+            "{} came as {done} bytes with SHA-256 {sha256}",
+            release.name
+        )));
+    }
+    verifier.finalize().map_err(|_| {
+        Failure::Forged(format!(
+            "{} isn't signed with the model program's key",
+            release.name
+        ))
+    })?;
+    if stopped.load(Ordering::Relaxed) {
+        return Err(Failure::Stopped);
+    }
+    Ok(path)
 }
 
 #[derive(Deserialize)]
@@ -306,26 +412,7 @@ fn install(
         return Err(Failure::Stopped);
     }
     steps.send(Step::Describing);
-    let key = PublicKey::from_base64(&source.key)
-        .map_err(|error| Failure::Forged(format!("the key: {error:?}")))?;
-    let manifest = fetch(source, &source.manifest, stopped)?;
-    let manifest_signed = fetch(source, &format!("{}.minisig", source.manifest), stopped)?;
-    let manifest_signature = Signature::decode(&String::from_utf8_lossy(&manifest_signed))
-        .map_err(|error| Failure::Forged(format!("latest.json.minisig: {error:?}")))?;
-    key.verify(&manifest, &manifest_signature, false)
-        .map_err(|_| {
-            Failure::Forged("latest.json isn't signed with the model program's key".into())
-        })?;
-    let release = offer(&manifest, &source.downloads)?;
-    let trusted = format!("{NAME} {}", release.version);
-    if manifest_signature.trusted_comment() != trusted {
-        return Err(Failure::Forged(format!(
-            "latest.json is signed as \"{}\"",
-            manifest_signature.trusted_comment()
-        )));
-    }
-    let installer_signed = fetch(source, &format!("{}.minisig", release.url), stopped)?;
-    let installer_signature = signature_of(&installer_signed, &key, &trusted)?;
+    let release = latest(source, stopped)?;
     // A folder of each installation's own: a program may start two at once.
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     let folder = std::env::temp_dir().join(format!(
@@ -333,100 +420,29 @@ fn install(
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
-    let outcome = download_and_run(
-        source,
-        &release,
-        &key,
-        &installer_signature,
-        &folder,
-        steps,
-        stopped,
-        run,
-    );
+    let outcome = download(source, &release, &folder, stopped, &mut |done, total| {
+        steps.send(Step::Downloading { done, total });
+    })
+    .and_then(|path| {
+        steps.send(Step::Installing {
+            version: release.version.clone(),
+        });
+        run(&path).and_then(|code| {
+            if code == 0 {
+                Ok(())
+            } else {
+                Err(Failure::Installer(format!(
+                    "{} ended with code {code}",
+                    release.name
+                )))
+            }
+        })
+    });
     let _ = fs::remove_dir_all(&folder);
     outcome?;
     recorded().ok_or_else(|| {
         Failure::Installer("the installer ended without recording the model program".into())
     })
-}
-
-#[allow(clippy::too_many_arguments)]
-fn download_and_run(
-    source: &Source,
-    release: &Release,
-    key: &PublicKey,
-    signature: &Signature,
-    folder: &Path,
-    steps: &Feed<Step>,
-    stopped: &AtomicBool,
-    run: &dyn Fn(&Path) -> Result<u32, Failure>,
-) -> Result<(), Failure> {
-    let disk = |error: std::io::Error| Failure::Disk(error.to_string());
-    fs::create_dir_all(folder).map_err(disk)?;
-    let path: PathBuf = folder.join(&release.name);
-    let mut file = File::create(&path).map_err(disk)?;
-    let mut hash = Sha256::new();
-    let mut verifier = key
-        .verify_stream(signature)
-        .map_err(|error| Failure::Forged(format!("{error:?}")))?;
-    let mut done = 0_u64;
-    let mut told = 0_u64;
-    steps.send(Step::Downloading {
-        done,
-        total: release.size,
-    });
-    crate::http::get(
-        &release.url,
-        source.port(),
-        release.size,
-        stopped,
-        &mut |piece| {
-            file.write_all(piece).map_err(disk)?;
-            hash.update(piece);
-            verifier.update(piece);
-            done += piece.len() as u64;
-            if done - told >= 1 << 20 || done == release.size {
-                told = done;
-                steps.send(Step::Downloading {
-                    done,
-                    total: release.size,
-                });
-            }
-            Ok(())
-        },
-    )?;
-    file.flush().map_err(disk)?;
-    drop(file);
-    let sha256: String = hash
-        .finalize()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
-    if done != release.size || sha256 != release.sha256 {
-        return Err(Failure::Forged(format!(
-            "{} came as {done} bytes with SHA-256 {sha256}",
-            release.name
-        )));
-    }
-    verifier.finalize().map_err(|_| {
-        Failure::Forged(format!(
-            "{} isn't signed with the model program's key",
-            release.name
-        ))
-    })?;
-    if stopped.load(Ordering::Relaxed) {
-        return Err(Failure::Stopped);
-    }
-    steps.send(Step::Installing {
-        version: release.version.clone(),
-    });
-    match run(&path)? {
-        0 => Ok(()),
-        code => Err(Failure::Installer(format!(
-            "{} ended with code {code}",
-            release.name
-        ))),
-    }
 }
 
 /// Runs an installer silently and waits for its end.
