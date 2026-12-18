@@ -1,9 +1,11 @@
 """Writes installer/languages.iss for the installer of ainitShot (installer/ainitShot.iss): its
 languages, which are the program's, each with Inno Setup's own messages in it from
-installer/languages laid over the English ones, and the installer's own texts, from the section
-"installer" of the program's catalogs in src/locales. It stops with an error when a language of the
-program has no translation of Inno Setup's messages or lacks one of the installer's texts, so that
-no installer is built without them.
+installer/languages laid over the English ones, the installer's own texts, from the section
+"installer" of the program's catalogs in src/locales, and those of the step of ainit Models
+(installer/uses-models.iss) in the languages it doesn't speak itself, from
+installer/uses-models-texts.json. It stops with an error when a language of the program has no
+translation of Inno Setup's messages or lacks one of the installer's texts, so that no installer is
+built without them.
 
 ci/build.sh runs it before compiling the installer; by hand, from the repository's root:
 python -I tools/installer-texts.py"""
@@ -14,6 +16,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOCALES = ROOT / "src" / "locales"
+STEP = ROOT / "installer" / "uses-models.iss"
+STEP_TEXTS = ROOT / "installer" / "uses-models-texts.json"
 OUT = ROOT / "installer" / "languages.iss"
 
 # The installer's texts in English, which the catalogs translate.
@@ -88,6 +92,18 @@ MESSAGES = {
 FIXES = {"lv": {"UninstallAppFullTitle": "Noņemšana — %1"}}
 
 
+# The texts of the step of ainit Models by their names in installer/uses-models-texts.json.
+STEP_NAMES = {
+    "installing": "UsesModelsInstalling",
+    "last": "UsesModelsLast",
+    "left": "UsesModelsLeft",
+    "take": "ModelsTake",
+    "gigabytes": "ModelsGB",
+    "megabytes": "ModelsMB",
+    "point": "ModelsPoint",
+}
+
+
 def fail(message):
     print(f"tools/installer-texts.py: {message}", file=sys.stderr)
     sys.exit(1)
@@ -114,6 +130,24 @@ def message(name, files):
             if line.startswith(f"{name}="):
                 found = line[len(name) + 1:]
     return found
+
+
+def step_texts(codes):
+    """The texts of the step of ainit Models in the languages it doesn't speak itself, as lines of
+    [CustomMessages]."""
+    spoken = {"en"} | set(re.findall(r'UsesModelsSpeaks\("(\w+)"\)', STEP.read_text(encoding="utf-8-sig")))
+    texts = json.loads(STEP_TEXTS.read_text(encoding="utf-8"))
+    if set(texts) != set(codes) - spoken:
+        fail(f"the languages of {STEP_TEXTS.name} and those the step lacks differ: {sorted(set(texts) ^ (set(codes) - spoken))}")
+    lines = []
+    for code, of_code in texts.items():
+        missing = [name for name in STEP_NAMES if not of_code.get(name, "").strip()]
+        if missing:
+            fail(f"{STEP_TEXTS.name} lacks {missing} in {code}")
+        for name, message in STEP_NAMES.items():
+            text = of_code[name].replace("{name}", "%1").replace("{size}", "%1").replace("{drive}", "%2")
+            lines.append(f"{code}.{message}=" + text.replace("\n", "%n"))
+    return lines
 
 
 def main():
@@ -162,6 +196,7 @@ def main():
     for code in MESSAGES:
         t = texts[code]
         lines += [f"{code}.Autostart={t['autostart']}", f"{code}.Run={t['run']}", f"{code}.RemoveData={t['removeData']}"]
+    lines += step_texts(codes)
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8-sig", newline="\r\n")
     print(f"installer/languages.iss: {len(MESSAGES)} languages")
 

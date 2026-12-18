@@ -1,0 +1,398 @@
+{
+  "am": {
+    "installing": "ainit Models በመጫን ላይ...",
+    "last": "{name} ainit Models የሚጠቀም የመጨረሻው የainit ፕሮግራም ነበር፤ ስለዚህ ainit Models አብሮት ይወገዳል።\n\nየወረዱት ሞዴሎችም ይሰረዙ?",
+    "left": "{name} የወረዱትን ሞዴሎች የሚጠቀም የመጨረሻው የainit ፕሮግራም ነበር።\n\nእነሱም ይሰረዙ?",
+    "take": "ሞዴሎቹ በ{drive} ድራይቭ ላይ {size} ይይዛሉ።",
+    "gigabytes": "{size} ጊባ",
+    "megabytes": "{size} ሜባ",
+    "point": "."
+  },
+  "az": {
+    "installing": "ainit Models quraşdırılır...",
+    "last": "{name} ainit Models-dən istifadə edən sonuncu ainit proqramı idi, buna görə ainit Models də onunla birlikdə silinir.\n\nEndirilmiş modellər də silinsin?",
+    "left": "{name} endirilmiş modellərdən istifadə edən sonuncu ainit proqramı idi.\n\nOnlar da silinsin?",
+    "take": "Modellər {drive} diskində {size} yer tutur.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "bg": {
+    "installing": "Инсталира се ainit Models...",
+    "last": "{name} беше последната програма на ainit, която използва ainit Models, затова ainit Models се премахва заедно с нея.\n\nДа се изтрият ли и изтеглените модели?",
+    "left": "{name} беше последната програма на ainit, която използва изтеглените модели.\n\nДа се изтрият ли и те?",
+    "take": "Моделите заемат {size} на диск {drive}.",
+    "gigabytes": "{size} ГБ",
+    "megabytes": "{size} МБ",
+    "point": ","
+  },
+  "bn": {
+    "installing": "ainit Models ইনস্টল হচ্ছে...",
+    "last": "{name} ছিল ainit Models ব্যবহার করে এমন ainit-এর শেষ প্রোগ্রাম, তাই ainit Models-ও এর সঙ্গে সরানো হচ্ছে।\n\nডাউনলোড করা মডেলগুলোও মুছে ফেলবেন?",
+    "left": "{name} ছিল ডাউনলোড করা মডেল ব্যবহার করে এমন ainit-এর শেষ প্রোগ্রাম।\n\nসেগুলোও মুছে ফেলবেন?",
+    "take": "মডেলগুলো {drive} ড্রাইভে {size} জায়গা নেয়।",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": "."
+  },
+  "cs": {
+    "installing": "Instaluje se ainit Models...",
+    "last": "{name} byl posledním programem ainit, který používá ainit Models, proto se ainit Models odebere spolu s ním.\n\nSmazat i stažené modely?",
+    "left": "{name} byl posledním programem ainit, který používá stažené modely.\n\nSmazat i je?",
+    "take": "Modely zabírají {size} na disku {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "da": {
+    "installing": "Installerer ainit Models...",
+    "last": "{name} var det sidste program fra ainit, der bruger ainit Models, så ainit Models fjernes sammen med det.\n\nSlet også de downloadede modeller?",
+    "left": "{name} var det sidste program fra ainit, der bruger de downloadede modeller.\n\nSlet dem også?",
+    "take": "Modellerne fylder {size} på drev {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "de": {
+    "installing": "ainit Models wird installiert...",
+    "last": "{name} war das letzte Programm von ainit, das ainit Models nutzt, daher wird ainit Models mit entfernt.\n\nAuch die heruntergeladenen Modelle löschen?",
+    "left": "{name} war das letzte Programm von ainit, das die heruntergeladenen Modelle nutzt.\n\nSie ebenfalls löschen?",
+    "take": "Die Modelle belegen {size} auf Laufwerk {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "el": {
+    "installing": "Εγκατάσταση του ainit Models...",
+    "last": "Το {name} ήταν το τελευταίο πρόγραμμα της ainit που χρησιμοποιεί το ainit Models, οπότε το ainit Models καταργείται μαζί του.\n\nΝα διαγραφούν και τα μοντέλα που έχουν ληφθεί;",
+    "left": "Το {name} ήταν το τελευταίο πρόγραμμα της ainit που χρησιμοποιεί τα μοντέλα που έχουν ληφθεί.\n\nΝα διαγραφούν και αυτά;",
+    "take": "Τα μοντέλα καταλαμβάνουν {size} στη μονάδα {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "et": {
+    "installing": "ainit Models installimine...",
+    "last": "{name} oli viimane ainiti programm, mis kasutab programmi ainit Models, seega eemaldatakse see koos sellega.\n\nKas kustutada ka allalaaditud mudelid?",
+    "left": "{name} oli viimane ainiti programm, mis kasutab allalaaditud mudeleid.\n\nKas kustutada ka need?",
+    "take": "Mudelid võtavad kettal {drive} {size}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "fa": {
+    "installing": "در حال نصب ainit Models...",
+    "last": "{name} آخرین برنامهٔ ainit بود که از ainit Models استفاده می‌کرد، بنابراین ainit Models هم همراه آن حذف می‌شود.\n\nمدل‌های دانلودشده هم پاک شوند؟",
+    "left": "{name} آخرین برنامهٔ ainit بود که از مدل‌های دانلودشده استفاده می‌کرد.\n\nآن‌ها هم پاک شوند؟",
+    "take": "مدل‌ها {size} از درایو {drive} را گرفته‌اند.",
+    "gigabytes": "{size} گیگابایت",
+    "megabytes": "{size} مگابایت",
+    "point": "."
+  },
+  "fi": {
+    "installing": "Asennetaan ainit Models...",
+    "last": "{name} oli viimeinen ainitin ohjelma, joka käyttää ainit Models -ohjelmaa, joten ainit Models poistetaan sen mukana.\n\nPoistetaanko myös ladatut mallit?",
+    "left": "{name} oli viimeinen ainitin ohjelma, joka käyttää ladattuja malleja.\n\nPoistetaanko nekin?",
+    "take": "Mallit vievät {size} asemalla {drive}.",
+    "gigabytes": "{size} Gt",
+    "megabytes": "{size} Mt",
+    "point": ","
+  },
+  "fil": {
+    "installing": "Ini-install ang ainit Models...",
+    "last": "Ang {name} ang huling programa ng ainit na gumagamit ng ainit Models, kaya aalisin din ang ainit Models kasama nito.\n\nBurahin din ang mga na-download na model?",
+    "left": "Ang {name} ang huling programa ng ainit na gumagamit ng mga na-download na model.\n\nBurahin din ang mga iyon?",
+    "take": "Kumukuha ang mga model ng {size} sa drive {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": "."
+  },
+  "he": {
+    "installing": "מתבצעת התקנה של ainit Models...",
+    "last": "{name} הייתה התוכנה האחרונה של ainit שמשתמשת ב-ainit Models, ולכן ainit Models מוסרת יחד איתה.\n\nלמחוק גם את המודלים שהורדו?",
+    "left": "{name} הייתה התוכנה האחרונה של ainit שמשתמשת במודלים שהורדו.\n\nלמחוק גם אותם?",
+    "take": "המודלים תופסים {size} בכונן {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": "."
+  },
+  "hi": {
+    "installing": "ainit Models इंस्टॉल हो रहा है...",
+    "last": "{name}, ainit का आख़िरी प्रोग्राम था जो ainit Models का इस्तेमाल करता है, इसलिए ainit Models भी उसके साथ हटाया जा रहा है।\n\nक्या डाउनलोड किए गए मॉडल भी मिटा दिए जाएँ?",
+    "left": "{name}, ainit का आख़िरी प्रोग्राम था जो डाउनलोड किए गए मॉडल इस्तेमाल करता है।\n\nक्या उन्हें भी मिटा दिया जाए?",
+    "take": "मॉडल ड्राइव {drive} पर {size} जगह लेते हैं।",
+    "gigabytes": "{size} जीबी",
+    "megabytes": "{size} एमबी",
+    "point": "."
+  },
+  "hr": {
+    "installing": "Instalira se ainit Models...",
+    "last": "{name} je bio posljednji ainitov program koji koristi ainit Models, pa se ainit Models uklanja zajedno s njim.\n\nIzbrisati i preuzete modele?",
+    "left": "{name} je bio posljednji ainitov program koji koristi preuzete modele.\n\nIzbrisati i njih?",
+    "take": "Modeli zauzimaju {size} na disku {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "hu": {
+    "installing": "Az ainit Models telepítése...",
+    "last": "A(z) {name} volt az ainit utolsó programja, amely az ainit Modelst használja, ezért vele együtt az ainit Models is eltávolításra kerül.\n\nTörli a letöltött modelleket is?",
+    "left": "A(z) {name} volt az ainit utolsó programja, amely a letöltött modelleket használja.\n\nTörli azokat is?",
+    "take": "A modellek {size} helyet foglalnak a(z) {drive} meghajtón.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "hy": {
+    "installing": "ainit Models-ը տեղադրվում է...",
+    "last": "{name}-ը ainit Models-ից օգտվող ainit-ի վերջին ծրագիրն էր, ուստի ainit Models-ը հեռացվում է դրա հետ միասին։\n\nՋնջե՞լ նաև ներբեռնված մոդելները։",
+    "left": "{name}-ը ներբեռնված մոդելներից օգտվող ainit-ի վերջին ծրագիրն էր։\n\nՋնջե՞լ նաև դրանք։",
+    "take": "Մոդելները {drive} սկավառակում զբաղեցնում են {size}։",
+    "gigabytes": "{size} ԳԲ",
+    "megabytes": "{size} ՄԲ",
+    "point": ","
+  },
+  "id": {
+    "installing": "Memasang ainit Models...",
+    "last": "{name} adalah program ainit terakhir yang memakai ainit Models, jadi ainit Models ikut dihapus.\n\nHapus juga model yang sudah diunduh?",
+    "left": "{name} adalah program ainit terakhir yang memakai model yang sudah diunduh.\n\nHapus juga model itu?",
+    "take": "Model memakai {size} di drive {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "it": {
+    "installing": "Installazione di ainit Models...",
+    "last": "{name} era l'ultimo programma di ainit che usa ainit Models, quindi ainit Models viene rimosso insieme ad esso.\n\nCancellare anche i modelli scaricati?",
+    "left": "{name} era l'ultimo programma di ainit che usa i modelli scaricati.\n\nCancellare anche quelli?",
+    "take": "I modelli occupano {size} sull'unità {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "ja": {
+    "installing": "ainit Models をインストールしています...",
+    "last": "{name} は ainit Models を使う最後の ainit のプログラムだったため、ainit Models も一緒に削除されます。\n\nダウンロードしたモデルも削除しますか?",
+    "left": "{name} は、ダウンロードしたモデルを使う最後の ainit のプログラムでした。\n\nモデルも削除しますか?",
+    "take": "モデルはドライブ {drive} で {size} を使用しています。",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": "."
+  },
+  "ka": {
+    "installing": "მიმდინარეობს ainit Models-ის დაყენება...",
+    "last": "{name} იყო ainit-ის ბოლო პროგრამა, რომელიც ainit Models-ს იყენებს, ამიტომ ainit Models მასთან ერთად წაიშლება.\n\nწაიშალოს ჩამოტვირთული მოდელებიც?",
+    "left": "{name} იყო ainit-ის ბოლო პროგრამა, რომელიც ჩამოტვირთულ მოდელებს იყენებს.\n\nწაიშალოს ისინიც?",
+    "take": "მოდელები {drive} დისკზე {size}-ს იკავებს.",
+    "gigabytes": "{size} გბ",
+    "megabytes": "{size} მბ",
+    "point": ","
+  },
+  "kk": {
+    "installing": "ainit Models орнатылуда...",
+    "last": "{name} — ainit Models қолданатын ainit-тің соңғы бағдарламасы еді, сондықтан ainit Models те онымен бірге жойылады.\n\nЖүктелген модельдерді де өшіру керек пе?",
+    "left": "{name} — жүктелген модельдерді қолданатын ainit-тің соңғы бағдарламасы еді.\n\nОларды да өшіру керек пе?",
+    "take": "Модельдер {drive} дискісінде {size} орын алады.",
+    "gigabytes": "{size} ГБ",
+    "megabytes": "{size} МБ",
+    "point": ","
+  },
+  "ko": {
+    "installing": "ainit Models 설치 중...",
+    "last": "{name}은(는) ainit Models를 사용하는 마지막 ainit 프로그램이었으므로 ainit Models도 함께 제거됩니다.\n\n다운로드한 모델도 삭제할까요?",
+    "left": "{name}은(는) 다운로드한 모델을 사용하는 마지막 ainit 프로그램이었습니다.\n\n모델도 삭제할까요?",
+    "take": "모델이 {drive} 드라이브에서 {size}를 차지합니다.",
+    "gigabytes": "{size}GB",
+    "megabytes": "{size}MB",
+    "point": "."
+  },
+  "lt": {
+    "installing": "Diegiama „ainit Models“...",
+    "last": "„{name}“ buvo paskutinė „ainit“ programa, naudojanti „ainit Models“, todėl „ainit Models“ šalinama kartu su ja.\n\nIštrinti ir atsisiųstus modelius?",
+    "left": "„{name}“ buvo paskutinė „ainit“ programa, naudojanti atsisiųstus modelius.\n\nIštrinti ir juos?",
+    "take": "Modeliai užima {size} diske {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "lv": {
+    "installing": "Instalē ainit Models...",
+    "last": "{name} bija pēdējā ainit programma, kas izmanto ainit Models, tāpēc ainit Models tiek noņemta kopā ar to.\n\nVai dzēst arī lejupielādētos modeļus?",
+    "left": "{name} bija pēdējā ainit programma, kas izmanto lejupielādētos modeļus.\n\nVai dzēst arī tos?",
+    "take": "Modeļi aizņem {size} diskā {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "ms": {
+    "installing": "Memasang ainit Models...",
+    "last": "{name} ialah program ainit terakhir yang menggunakan ainit Models, jadi ainit Models turut dibuang.\n\nPadam juga model yang telah dimuat turun?",
+    "left": "{name} ialah program ainit terakhir yang menggunakan model yang telah dimuat turun.\n\nPadam model itu juga?",
+    "take": "Model mengambil {size} pada pemacu {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": "."
+  },
+  "my": {
+    "installing": "ainit Models ကို ထည့်သွင်းနေသည်...",
+    "last": "{name} သည် ainit Models ကို အသုံးပြုသော နောက်ဆုံး ainit ပရိုဂရမ် ဖြစ်သောကြောင့် ainit Models ကိုပါ ဖယ်ရှားမည်။\n\nဒေါင်းလုဒ်လုပ်ထားသော မော်ဒယ်များကိုပါ ဖျက်မလား။",
+    "left": "{name} သည် ဒေါင်းလုဒ်လုပ်ထားသော မော်ဒယ်များကို အသုံးပြုသော နောက်ဆုံး ainit ပရိုဂရမ် ဖြစ်သည်။\n\n၎င်းတို့ကိုပါ ဖျက်မလား။",
+    "take": "မော်ဒယ်များသည် ဒရိုက် {drive} တွင် {size} နေရာယူသည်။",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": "."
+  },
+  "nb": {
+    "installing": "Installerer ainit Models...",
+    "last": "{name} var det siste programmet fra ainit som bruker ainit Models, så ainit Models fjernes sammen med det.\n\nSlette de nedlastede modellene også?",
+    "left": "{name} var det siste programmet fra ainit som bruker de nedlastede modellene.\n\nSlette dem også?",
+    "take": "Modellene bruker {size} på stasjon {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "nl": {
+    "installing": "ainit Models wordt geïnstalleerd...",
+    "last": "{name} was het laatste programma van ainit dat ainit Models gebruikt, dus ainit Models wordt ook verwijderd.\n\nOok de gedownloade modellen wissen?",
+    "left": "{name} was het laatste programma van ainit dat de gedownloade modellen gebruikt.\n\nOok die wissen?",
+    "take": "De modellen nemen {size} in op station {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "pl": {
+    "installing": "Instalowanie ainit Models...",
+    "last": "{name} był ostatnim programem ainit, który korzysta z ainit Models, dlatego ainit Models jest usuwany razem z nim.\n\nUsunąć też pobrane modele?",
+    "left": "{name} był ostatnim programem ainit, który korzysta z pobranych modeli.\n\nUsunąć je również?",
+    "take": "Modele zajmują {size} na dysku {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "pt": {
+    "installing": "Instalando o ainit Models...",
+    "last": "{name} era o último programa da ainit que usa o ainit Models, por isso o ainit Models é removido junto.\n\nApagar também os modelos baixados?",
+    "left": "{name} era o último programa da ainit que usa os modelos baixados.\n\nApagá-los também?",
+    "take": "Os modelos ocupam {size} na unidade {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "ro": {
+    "installing": "Se instalează ainit Models...",
+    "last": "{name} a fost ultimul program ainit care folosește ainit Models, așa că ainit Models este eliminat odată cu el.\n\nȘtergeți și modelele descărcate?",
+    "left": "{name} a fost ultimul program ainit care folosește modelele descărcate.\n\nLe ștergeți și pe ele?",
+    "take": "Modelele ocupă {size} pe unitatea {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "sk": {
+    "installing": "Inštaluje sa ainit Models...",
+    "last": "{name} bol posledným programom ainit, ktorý používa ainit Models, preto sa ainit Models odstráni spolu s ním.\n\nVymazať aj stiahnuté modely?",
+    "left": "{name} bol posledným programom ainit, ktorý používa stiahnuté modely.\n\nVymazať aj tie?",
+    "take": "Modely zaberajú {size} na disku {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "sl": {
+    "installing": "Nameščanje programa ainit Models...",
+    "last": "{name} je bil zadnji ainitov program, ki uporablja ainit Models, zato se ainit Models odstrani skupaj z njim.\n\nŽelite izbrisati tudi prenesene modele?",
+    "left": "{name} je bil zadnji ainitov program, ki uporablja prenesene modele.\n\nŽelite izbrisati tudi te?",
+    "take": "Modeli zasedajo {size} na pogonu {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "sq": {
+    "installing": "Po instalohet ainit Models...",
+    "last": "{name} ishte programi i fundit i ainit që përdor ainit Models, prandaj ainit Models hiqet bashkë me të.\n\nTë fshihen edhe modelet e shkarkuara?",
+    "left": "{name} ishte programi i fundit i ainit që përdor modelet e shkarkuara.\n\nTë fshihen edhe ato?",
+    "take": "Modelet zënë {size} në diskun {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "sr": {
+    "installing": "Инсталира се ainit Models...",
+    "last": "{name} је био последњи ainit програм који користи ainit Models, па се ainit Models уклања заједно с њим.\n\nОбрисати и преузете моделе?",
+    "left": "{name} је био последњи ainit програм који користи преузете моделе.\n\nОбрисати и њих?",
+    "take": "Модели заузимају {size} на диску {drive}.",
+    "gigabytes": "{size} ГБ",
+    "megabytes": "{size} МБ",
+    "point": ","
+  },
+  "sv": {
+    "installing": "Installerar ainit Models...",
+    "last": "{name} var det sista programmet från ainit som använder ainit Models, så ainit Models tas bort tillsammans med det.\n\nRadera även de nedladdade modellerna?",
+    "left": "{name} var det sista programmet från ainit som använder de nedladdade modellerna.\n\nRadera dem också?",
+    "take": "Modellerna tar {size} på enhet {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "sw": {
+    "installing": "Inasakinisha ainit Models...",
+    "last": "{name} ilikuwa programu ya mwisho ya ainit inayotumia ainit Models, kwa hivyo ainit Models inaondolewa pamoja nayo.\n\nUngependa kufuta pia modeli zilizopakuliwa?",
+    "left": "{name} ilikuwa programu ya mwisho ya ainit inayotumia modeli zilizopakuliwa.\n\nUngependa kuzifuta pia?",
+    "take": "Modeli zinachukua {size} kwenye diski {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": "."
+  },
+  "th": {
+    "installing": "กำลังติดตั้ง ainit Models...",
+    "last": "{name} เป็นโปรแกรมสุดท้ายของ ainit ที่ใช้ ainit Models ดังนั้น ainit Models จะถูกลบออกไปด้วย\n\nลบโมเดลที่ดาวน์โหลดไว้ด้วยหรือไม่",
+    "left": "{name} เป็นโปรแกรมสุดท้ายของ ainit ที่ใช้โมเดลที่ดาวน์โหลดไว้\n\nลบโมเดลเหล่านั้นด้วยหรือไม่",
+    "take": "โมเดลใช้พื้นที่ {size} บนไดรฟ์ {drive}",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": "."
+  },
+  "tr": {
+    "installing": "ainit Models yükleniyor...",
+    "last": "{name}, ainit Models'ı kullanan son ainit programıydı; bu yüzden ainit Models de onunla birlikte kaldırılıyor.\n\nİndirilen modeller de silinsin mi?",
+    "left": "{name}, indirilen modelleri kullanan son ainit programıydı.\n\nOnlar da silinsin mi?",
+    "take": "Modeller {drive} sürücüsünde {size} yer kaplıyor.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "uk": {
+    "installing": "Встановлюється ainit Models...",
+    "last": "{name} — остання програма ainit, якій була потрібна ainit Models, тому ainit Models видаляється разом із нею.\n\nСтерти й завантажені моделі?",
+    "left": "{name} — остання програма ainit, якій були потрібні завантажені моделі.\n\nСтерти і їх?",
+    "take": "Моделі займають {size} на диску {drive}.",
+    "gigabytes": "{size} ГБ",
+    "megabytes": "{size} МБ",
+    "point": ","
+  },
+  "ur": {
+    "installing": "ainit Models انسٹال ہو رہا ہے...",
+    "last": "{name}، ainit کا آخری پروگرام تھا جو ainit Models استعمال کرتا ہے، اس لیے ainit Models بھی اس کے ساتھ ہٹایا جا رہا ہے۔\n\nکیا ڈاؤن لوڈ کیے گئے ماڈل بھی مٹا دیے جائیں؟",
+    "left": "{name}، ainit کا آخری پروگرام تھا جو ڈاؤن لوڈ کیے گئے ماڈل استعمال کرتا ہے۔\n\nکیا انہیں بھی مٹا دیا جائے؟",
+    "take": "ماڈل ڈرائیو {drive} پر {size} جگہ لیتے ہیں۔",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": "."
+  },
+  "uz": {
+    "installing": "ainit Models oʻrnatilmoqda...",
+    "last": "{name} — ainit Models’dan foydalanadigan oxirgi ainit dasturi edi, shuning uchun ainit Models ham u bilan birga olib tashlanadi.\n\nYuklab olingan modellar ham oʻchirilsinmi?",
+    "left": "{name} — yuklab olingan modellardan foydalanadigan oxirgi ainit dasturi edi.\n\nUlar ham oʻchirilsinmi?",
+    "take": "Modellar {drive} diskida {size} joy egallaydi.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  },
+  "vi": {
+    "installing": "Đang cài đặt ainit Models...",
+    "last": "{name} là chương trình cuối cùng của ainit dùng ainit Models, nên ainit Models cũng được gỡ cùng.\n\nXóa luôn các mô hình đã tải xuống?",
+    "left": "{name} là chương trình cuối cùng của ainit dùng các mô hình đã tải xuống.\n\nXóa luôn chúng?",
+    "take": "Các mô hình chiếm {size} trên ổ {drive}.",
+    "gigabytes": "{size} GB",
+    "megabytes": "{size} MB",
+    "point": ","
+  }
+}

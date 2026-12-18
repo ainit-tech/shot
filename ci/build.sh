@@ -6,6 +6,9 @@
 #   ci/build.sh v0.2.0   for the tag of a release, which must match the version in Cargo.toml
 #   ci/build.sh          for a trial build of the version in Cargo.toml
 #
+# The installer of ainit Models goes inside (decision 18): its release named below, or in a trial
+# build the file that MODELS_SETUP names.
+#
 # Needs cargo-xwin with the target x86_64-pc-windows-msvc, Wine, Xvfb and Python 3: the image of
 # .sourcecraft/ci.yaml has them, with xvfb and xauth installed.
 set -euo pipefail
@@ -42,10 +45,32 @@ if [ ! -f "$iscc" ]; then
   [ -f "$iscc" ] || { echo "Inno Setup $inno didn't install under Wine." >&2; exit 1; }
 fi
 
+# The installer of ainit Models, by its version and SHA-256, as the description of its release at
+# https://models.ainit.tech/download/latest.json gives them: its signature, with the key of
+# vendor/ainit-models-client/src/install.rs, is checked by whoever puts a new one here.
+models=""
+models_sha256=""
+models_setup="${MODELS_SETUP:-}"
+if [ -n "$models_setup" ]; then
+  if [ -n "${1:-}" ]; then
+    echo "A release takes the released ainit Models, not MODELS_SETUP." >&2
+    exit 1
+  fi
+elif [ -z "$models" ]; then
+  echo "No release of ainit Models is named in ci/build.sh yet: a trial build names its installer in MODELS_SETUP." >&2
+  exit 1
+else
+  models_setup=$(mktemp -d)/models-$models-windows-x64-setup.exe
+  curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "$models_setup" \
+    "https://models.ainit.tech/download/$models/models-$models-windows-x64-setup.exe"
+  echo "$models_sha256  $models_setup" | sha256sum -c --quiet
+fi
+
 mkdir -p dist
 setup="ainitShot-$version-windows-x64-setup"
 python3 tools/installer-texts.py
-wine "$iscc" /Q "/DVersion=$version" "/DExe=$(winepath -w "$(realpath "$exe")")" "/O$(winepath -w "$(realpath dist)")" \
+wine "$iscc" /Q "/DVersion=$version" "/DExe=$(winepath -w "$(realpath "$exe")")" \
+  "/DModelsSetup=$(winepath -w "$(realpath "$models_setup")")" "/O$(winepath -w "$(realpath dist)")" \
   "/F$setup" "$(winepath -w "$(realpath installer/ainitShot.iss)")"
 setup="$setup.exe"
 [ -f "dist/$setup" ] || { echo "The installer wasn't made." >&2; exit 1; }

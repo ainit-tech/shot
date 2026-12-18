@@ -1,0 +1,102 @@
+# Checks the update of a person's ainitShot 0.2.11 to a trial installer, on the test machine's desktop
+# after Taskbar's tools\vm\input.ps1 (models/docs/transition.md, 7.2: П1–П4).
+#
+#   pwsh <taskbar>\tools\vm\vm.ps1 push -Command <a file> -Machine taskbar-test-2    each of the files
+#   pwsh <taskbar>\tools\vm\vm.ps1 desktop -Machine taskbar-test-2 -Command "$(Get-Content -Raw <taskbar>\tools\vm\input.ps1); & { $(Get-Content -Raw tools\vm\check-update.ps1) } -Case whole"
+#
+# In C:\shot lie setup-0.2.11.exe from shot.ainit.tech, setup-new.exe, the trial installer, and
+# old\models, what 0.2.11 downloads, laid out as it keeps it.
+#
+#   whole    both models on and downloaded: everything goes over, nothing is downloaded (П1)
+#   begun    the filter's download broke off: only the rest of it comes (П2)
+#   offline  the same without a network: the machine's adapter is off for the while (П3)
+#   off      both models off: ainit Models is installed, and nothing is wanted or downloaded (П4)
+#
+# It installs 0.2.11, gives it the models and the settings, runs the trial installer as an installed
+# version does, and says what became of the files, the settings, the list of programs and the store.
+# The new program and ainit Models stay installed; tools\vm\clean.ps1 removes them.
+param([ValidateSet('whole', 'begun', 'offline', 'off')] [string] $Case = 'whole')
+$ErrorActionPreference = 'Continue'
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class Program {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+}
+'@
+$failed = 0
+function Say([string] $What, [bool] $Right) {
+    if (-not $Right) { $script:failed++ }
+    "$(if ($Right) { 'ok  ' } else { 'FAIL' }) $What"
+}
+$program = "$env:LOCALAPPDATA\Programs\ainitShot"
+$old = "$env:LOCALAPPDATA\ainitShot\models"
+$models = "$env:LOCALAPPDATA\ainit\models"
+$records = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+if (Get-Process ainitShot, models -ErrorAction SilentlyContinue) { 'ainitShot or ainit Models runs already: clean the machine first'; return }
+
+# 0.2.11 as a person has it.
+$done = Start-Process C:\shot\setup-0.2.11.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+Say "0.2.11 is installed ($($done.ExitCode))" ($done.ExitCode -eq 0)
+New-Item -ItemType Directory -Force (Split-Path $old), "$env:APPDATA\ainitShot" | Out-Null
+$on = if ($Case -eq 'off') { 'false' } else { 'true' }
+Set-Content -Encoding utf8 "$env:APPDATA\ainitShot\settings.toml" @"
+language = "ru"
+privacy_filter = $on
+privacy_filter_on_graphics_card = false
+blocks_model = $on
+blocks_on_graphics_card = true
+"@
+if ($Case -ne 'off') {
+    Copy-Item -Recurse C:\shot\old\models $old
+    if ($Case -in 'begun', 'offline') {
+        # The network broke off a little before the end of the filter's weights.
+        $whole = "$old\privacy-filter\model_q4.onnx_data"
+        Rename-Item $whole 'model_q4.onnx_data.part'
+        $file = [IO.File]::Open("$whole.part", 'Open', 'Write')
+        $file.SetLength($file.Length - 300000)
+        $file.Dispose()
+    }
+}
+# The network goes and comes back by hand of the one who runs the check, on the host: Windows lets
+# only an administrator turn an adapter off in here.
+if ($Case -eq 'offline') { "network: $([bool](Test-Connection 1.1.1.1 -Count 1 -Quiet))" }
+
+$got = (Get-NetAdapterStatistics | Measure-Object ReceivedBytes -Sum).Sum
+$clock = [Diagnostics.Stopwatch]::StartNew()
+# As an installed version runs the installer of the next one.
+$done = Start-Process C:\shot\setup-new.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE' -PassThru -Wait
+Say "the new version is installed over it in $([int]$clock.Elapsed.TotalSeconds) s ($($done.ExitCode))" ($done.ExitCode -eq 0)
+$record = Get-ItemProperty "$records\ainit-models_is1" -ErrorAction SilentlyContinue
+Say "ainit Models $($record.DisplayVersion) is installed" ([bool]$record)
+$listed = Get-ItemProperty 'HKCU:\Software\ainit\models\Programs\ainitShot' -ErrorAction SilentlyContinue
+Say "ainitShot is in its list: $($listed.Name), $($listed.Uninstall)" ($listed.Uninstall -eq 'ainitShot_is1')
+Say 'the new ainitShot runs' ([bool](Get-Process ainitShot -ErrorAction SilentlyContinue))
+
+$log = "$models\logs\models.log"
+$loaded = if ($Case -eq 'off') { 0 } elseif ($Case -eq 'offline') { 1 } else { 2 }
+while ($clock.Elapsed.TotalSeconds -lt 420) {
+    Start-Sleep -Milliseconds 500
+    if ($Case -eq 'off' -and $clock.Elapsed.TotalSeconds -gt 40) { break }
+    if ($loaded -and @((Get-Content $log -ErrorAction SilentlyContinue) -match ' is ready on the ').Count -ge $loaded) { break }
+}
+"after $([int]$clock.Elapsed.TotalSeconds) s:"
+$lines = @(Get-Content $log -ErrorAction SilentlyContinue)
+$store = (Get-ChildItem -Recurse -File "$models\store", "$models\engines" -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+if ($Case -eq 'off') {
+    Say "nothing in the store: $([int]($store / 1MB)) MB" ($store -lt 1MB)
+    Say 'no download began' (-not ($lines -match ' downloads from '))
+} else {
+    Say 'the old folder is gone' (-not (Test-Path $old))
+    $from = @($lines -match ' downloads from ')
+    $right = if ($Case -eq 'whole') { $from.Count -eq 0 } else { $from.Count -ge 1 -and -not ($from -notmatch 'model_q4.onnx_data') }
+    Say "downloaded anew: $(if ($from) { ($from -replace '.* (\S+) downloads from .*', '$1' | Select-Object -Unique) -join ', ' } else { 'nothing' })" $right
+    Say "in the store: $([int]($store / 1MB)) MB" ($store -gt 950MB)
+    Say "loaded: $((@($lines -match ' is ready on the ') -replace '^\S+ \S+ ', '') -join '; ')" (@($lines -match ' is ready on the ').Count -ge $loaded)
+}
+"received over the network meanwhile: $([math]::Round(((Get-NetAdapterStatistics | Measure-Object ReceivedBytes -Sum).Sum - $got) / 1MB, 1)) MB"
+$settings = Get-Content "$env:APPDATA\ainitShot\settings.toml"
+Say 'the devices left the settings file' ($Case -eq 'off' -or -not ($settings -match 'on_graphics_card'))
+Save-Screen "update-$Case"
+"$failed failed"

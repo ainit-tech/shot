@@ -9,14 +9,21 @@
 ; It closes the program, replaces it, leaves starting with Windows as it is and starts the new
 ; version with --updated.
 ;
+; It brings the installer of ainit Models along, in which the models of the program run (decision
+; 18), and installs it silently where it is missing or older.
+;
 ; ci/build.sh builds it on Linux under Wine: tools/installer-texts.py writes languages.iss, then
-;   ISCC /DVersion=X.Y.Z /DExe=<ainitshot.exe> /O<folder> /F<name> installer\ainitShot.iss
+;   ISCC /DVersion=X.Y.Z /DExe=<ainitshot.exe> /DModelsSetup=<models-X.Y.Z-windows-x64-setup.exe>
+;     /O<folder> /F<name> installer\ainitShot.iss
 
 #ifndef Version
   #error ISCC needs the version and the program: /DVersion=X.Y.Z /DExe=<ainitshot.exe>
 #endif
 #ifndef Exe
   #error ISCC needs the version and the program: /DVersion=X.Y.Z /DExe=<ainitshot.exe>
+#endif
+#ifndef ModelsSetup
+  #error ISCC needs the installer of ainit Models: /DModelsSetup=<models-X.Y.Z-windows-x64-setup.exe>
 #endif
 
 [Setup]
@@ -67,6 +74,16 @@ OutputDir=..\dist
 OutputBaseFilename=ainitShot-{#Version}-windows-x64-setup
 
 #include "languages.iss"
+
+; The step of ainit Models in the installers of the programs that use it, a copy of
+; installer/uses-models.iss of ainit-tech/models at its commit 3c7bce2: an installation and an update
+; put ainitShot into the list of ainit Models' programs and install ainit Models if it is missing
+; or older, before the program starts; the uninstaller strikes ainitShot out, and removes ainit
+; Models with the last program. Its texts in the languages it doesn't speak are in languages.iss.
+#define UsesModelsAppId "ainitShot"
+#define UsesModelsName "ainitShot"
+#define UsesModelsSetup ModelsSetup
+#include "uses-models.iss"
 
 [Files]
 Source: "{#Exe}"; DestDir: "{app}"; DestName: "ainitShot.exe"; Flags: ignoreversion
@@ -229,9 +246,10 @@ begin
   end;
 end;
 
-{ The uninstaller takes starting with Windows away, and the models and updates it downloaded,
-  which are not settings and take up room; the settings and the sign-in to Google go only if the
-  user says so. }
+{ The uninstaller takes starting with Windows away, the updates it downloaded, and the models that
+  ainitShot before ainit Models downloaded, if they never went over to it: they are not settings
+  and take up room. The models of ainit Models are for uses-models.iss to remove. The settings and
+  the sign-in to Google go only if the user says so. }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
