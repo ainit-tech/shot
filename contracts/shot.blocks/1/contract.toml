@@ -1,0 +1,16 @@
+name = "shot.blocks"
+version = 1
+task = "find_blocks/1"
+default_model = "ainitshot-blocks"
+about = "Selection by blocks on the frozen screen of ainitShot (decision 16): the blocks of a window, which the program lights up under the mouse; 44 windows of the check set of shot-areas, 8 of them the wide slice"
+
+# 0.10-alpha on ONNX Runtime 1.31 read 0.7297, 0.6589 and 0.7376 on the processor and 0.7296, 0.6589 and 0.7381 on
+# the graphics card (tools/contract.py, the same as shot-areas' code); the rule is two points under the lower, rounded down.
+[pass]
+ap75 = 0.70          # finds the blocks: AP at IoU 0.75, no less
+ap90 = 0.63          # exact frames: AP at IoU 0.9, no less
+under_mouse = 0.71   # the same block under the mouse: the share of points, no less
+
+[files]
+source = "shot-areas/data/check"   # from F:\sprojects\ainit: snapshots of others' sites and programs, not to be published
+in_git = false

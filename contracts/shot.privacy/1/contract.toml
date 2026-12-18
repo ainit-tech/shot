@@ -1,0 +1,9 @@
+name = "shot.privacy"
+version = 1
+task = "find_private/1"
+default_model = "openai-privacy-filter"
+about = "Masking private data on the frozen screen of ainitShot (decision 15): what the model finds in the text read from a screenshot, beside the program's own rules, and what it leaves"
+
+[pass]
+missed = 0    # expected pieces not found: none
+extra = 0     # pieces of `not` found: none

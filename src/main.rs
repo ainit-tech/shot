@@ -14,6 +14,8 @@ mod card;
 mod chime;
 mod clicks;
 mod color;
+#[cfg(test)]
+mod contracts;
 mod draw;
 mod finder;
 mod geometry;

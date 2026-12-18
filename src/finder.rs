@@ -17,7 +17,7 @@ use ort::session::builder::{GraphOptimizationLevel, SessionBuilder};
 use ort::value::Tensor;
 use serde::Deserialize;
 
-use crate::blocks::{Found, Tree, fitted};
+use crate::blocks::{Found, Given, Tree, fitted, given};
 use crate::geometry::Rect;
 use crate::image::Image;
 use crate::runtime::{self, Device};
@@ -167,18 +167,25 @@ impl Finder {
     /// The tree of the blocks that the model finds on the picture of a window, on a monitor of
     /// that scale.
     pub fn find(&mut self, picture: &Image, scale: f32) -> Result<Tree, String> {
+        Ok(Tree::from_given(&self.answer(picture, scale)?))
+    }
+
+    /// The blocks the model gives for the picture of a window, on a monitor of that scale, as the
+    /// program of models answers the task `find_blocks/1`: those it is sure enough of, each with
+    /// its parent among them.
+    pub fn answer(&mut self, picture: &Image, scale: f32) -> Result<Vec<Given>, String> {
         let (mut found, ratio) = self.found(picture, scale)?;
         let least = self.description.score;
         if let Graphs::One(_) = self.graphs {
             // A frame for each thing, as the model has placed it: going to the real edges made it
             // worse, and a parent and its only child are what it gave.
-            return Ok(Tree::as_found(&found, least));
+            return Ok(given(&found, least, false));
         }
         for block in found.iter_mut().filter(|block| block.score >= least) {
             let (across, down) = (reach(block.rect.width(), ratio), reach(block.rect.height(), ratio));
             block.rect = fitted(picture, block.rect, across, down);
         }
-        Ok(Tree::new(&found, least))
+        Ok(given(&found, least, true))
     }
 
     /// What the model says of a window's picture, in pixels of the window, and how far the

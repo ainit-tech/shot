@@ -29,18 +29,21 @@ pub struct Found {
     pub over: bool,
 }
 
-/// A block of the tree. Its parent is the place of another block, or nothing for the window.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Block {
-    parent: Option<usize>,
-    rect: Rect,
-    over: bool,
+/// A block as the model gives it, the answer of the task `find_blocks/1` of the program of models:
+/// its frame, its parent, the place of another block of the list or nothing for the window, how
+/// sure the model is of it, and whether it lies over others.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Given {
+    pub rect: Rect,
+    pub parent: Option<usize>,
+    pub score: f32,
+    pub over: bool,
 }
 
 /// The tree of a window's blocks, in order.
 #[derive(Debug, Default)]
 pub struct Tree {
-    blocks: Vec<Block>,
+    blocks: Vec<Given>,
     /// Every block's distance from the window.
     depths: Vec<usize>,
     /// The branches that lie over the others, the smallest first.
@@ -56,46 +59,33 @@ impl Tree {
         self.blocks.iter().map(|block| block.rect).collect()
     }
 
-    /// Puts what the model found in order: blocks less sure than `least` go, and their children
-    /// go to their parents; a parent and its only child of nearly its size are one block. A parent
-    /// that isn't there, or a block that comes back to itself through its parents, stands in the
-    /// window.
+    /// The tree of what the model found, put in order as [`given`] does, with a parent and its
+    /// only child of nearly its size as one block.
+    #[cfg(test)]
     pub fn new(found: &[Found], least: f32) -> Tree {
-        Tree::made(found, least, true)
+        Tree::from_given(&given(found, least, true))
     }
 
     /// As [`Tree::new`], but a parent and its only child stay two blocks: a model that gives a
     /// frame for each thing and each frame's parent has decided that itself.
+    #[cfg(test)]
     pub fn as_found(found: &[Found], least: f32) -> Tree {
-        Tree::made(found, least, false)
+        Tree::from_given(&given(found, least, false))
     }
 
-    fn made(found: &[Found], least: f32, merge: bool) -> Tree {
-        let kept: Vec<&Found> = found.iter().filter(|block| block.score >= least).collect();
-        let place = |id: u32| kept.iter().position(|block| block.id == id);
-        // Up from a block's parent to the nearest one kept: what was dropped is passed through.
-        let parent_of = |block: &Found| {
-            let mut parent = block.parent;
-            let mut steps = 0;
-            while parent != 0 && steps <= found.len() {
-                if place(parent).is_some() {
-                    return place(parent);
-                }
-                parent = found.iter().find(|other| other.id == parent).map_or(0, |other| other.parent);
-                steps += 1;
-            }
-            None
-        };
-        let mut blocks: Vec<Block> =
-            kept.iter().map(|block| Block { parent: parent_of(block), rect: block.rect, over: block.over }).collect();
-        cut_circles(&mut blocks);
-        if merge {
-            merge_only_children(&mut blocks);
+    /// The tree of the blocks a model gave: only the layers, the depths and what lights up are
+    /// the program's. A parent that isn't in the list, or a block that comes back to itself
+    /// through its parents, stands in the window.
+    pub fn from_given(given: &[Given]) -> Tree {
+        let mut blocks = given.to_vec();
+        for (place, block) in blocks.iter_mut().enumerate() {
+            block.parent = block.parent.filter(|&parent| parent < given.len() && parent != place);
         }
+        cut_circles(&mut blocks);
         Tree::of(blocks)
     }
 
-    fn of(blocks: Vec<Block>) -> Tree {
+    fn of(blocks: Vec<Given>) -> Tree {
         let mut tree = Tree { blocks, ..Tree::default() };
         tree.depths = (0..tree.blocks.len()).map(|block| tree.chain(block).len() - 1).collect();
         let mut lying: Vec<usize> = (0..tree.blocks.len()).filter(|&block| tree.blocks[block].over).collect();
@@ -178,7 +168,38 @@ fn away(rect: Rect, p: Point) -> i32 {
 }
 
 /// A block whose parents lead back to it stands in the window.
-fn cut_circles(blocks: &mut [Block]) {
+/// What a model gives of what it found, as the program of models answers `find_blocks/1`: blocks
+/// less sure than `least` go, and their children go to their parents; with `merge`, a parent and
+/// its only child of nearly its size are one block. A parent that isn't there, or a block that
+/// comes back to itself through its parents, stands in the window.
+pub fn given(found: &[Found], least: f32, merge: bool) -> Vec<Given> {
+    let kept: Vec<&Found> = found.iter().filter(|block| block.score >= least).collect();
+    let place = |id: u32| kept.iter().position(|block| block.id == id);
+    // Up from a block's parent to the nearest one kept: what was dropped is passed through.
+    let parent_of = |block: &Found| {
+        let mut parent = block.parent;
+        let mut steps = 0;
+        while parent != 0 && steps <= found.len() {
+            if place(parent).is_some() {
+                return place(parent);
+            }
+            parent = found.iter().find(|other| other.id == parent).map_or(0, |other| other.parent);
+            steps += 1;
+        }
+        None
+    };
+    let mut blocks: Vec<Given> = kept
+        .iter()
+        .map(|block| Given { rect: block.rect, parent: parent_of(block), score: block.score, over: block.over })
+        .collect();
+    cut_circles(&mut blocks);
+    if merge {
+        merge_only_children(&mut blocks);
+    }
+    blocks
+}
+
+fn cut_circles(blocks: &mut [Given]) {
     for block in 0..blocks.len() {
         let mut upper = blocks[block].parent;
         let mut steps = 0;
@@ -194,7 +215,7 @@ fn cut_circles(blocks: &mut [Block]) {
 }
 
 /// A parent and its only child of nearly its size are one block, with the parent's frame.
-fn merge_only_children(blocks: &mut Vec<Block>) {
+fn merge_only_children(blocks: &mut Vec<Given>) {
     loop {
         let only = (0..blocks.len()).find(|&child| {
             let Some(parent) = blocks[child].parent else { return false };
