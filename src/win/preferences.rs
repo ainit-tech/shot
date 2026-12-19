@@ -947,6 +947,14 @@ mod tests {
                 click(button);
             }
             seen.push(told("m.type + (m.folder ? ':' + m.folder : '')"));
+            // The store on its way to another folder, and what kept it where it was.
+            let store = format!("[{}, {}, document.querySelector('#models-move').disabled].join(' | ')", text_of("models-store"), text_of("models-not-moved"));
+            heard(json!({ "store": { "moving": { "to": "E:\\ainit-models", "done": 450_000_000, "total": 1_000_000_000 } } }));
+            seen.push(evaluate(&store));
+            for failed in [json!({ "reason": "disk_full", "need": 230_000_000, "drive": "E" }), json!({ "reason": "disk", "error": "access denied" })] {
+                heard(json!({ "store": { "failed": failed } }));
+                seen.push(evaluate(&store));
+            }
             // Without ainit Models the section says so and installs it; a build run beside the installed
             // program talks to a trial one, which isn't installed.
             let away = json!({ "reach": "not_installed", "known": false, "version": null, "update": null, "store": null, "programs": null, "filter": { "id": null, "files": null, "hold": null }, "blocks": { "id": null, "files": null, "hold": null } });
@@ -1067,6 +1075,9 @@ mod tests {
                 "\"Модели ainit 0.1.0 | Установлена последняя версия | Проверить обновления | Модели лежат в D:\\\\ainit-models: 1,1 ГБ, на его диске свободно 81,0 ГБ.\"",
                 "\"Доступна версия 0.1.1 | Обновить до 0.1.1\"",
                 r#""[\"checkModels\",\"updateModels\",\"modelsSource\",\"moveModels:D:\\\\ainit-models\"]""#,
+                "\"Модели переносятся в E:\\\\ainit-models · 45% |  | true\"",
+                "\"Модели лежат в D:\\\\ainit-models: 1,1 ГБ, на его диске свободно 81,0 ГБ. | Модели не перенесены: на диске E не хватает 0,3 ГБ. | false\"",
+                "\"Модели лежат в D:\\\\ainit-models: 1,1 ГБ, на его диске свободно 81,0 ГБ. | Модели не перенесены: в папку не удаётся записать. | false\"",
                 "\"true false false\"",
                 r#""[\"installModels\"]""#,
                 "\"Устанавливается программа «Модели ainit» · 37% true\"",

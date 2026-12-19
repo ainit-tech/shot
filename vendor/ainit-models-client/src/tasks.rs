@@ -537,7 +537,8 @@ impl Settings {
         Settings { params }
     }
 
-    /// Moves the store of models to this folder.
+    /// Moves the store of models to a folder of its own in this one, which a person chose. How it
+    /// goes is in the state: `store.moving`, and `store.failed` if it didn't.
     pub fn store(folder: impl Into<PathBuf>) -> Settings {
         let mut params = Map::new();
         params.insert(

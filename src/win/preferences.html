@@ -744,7 +744,7 @@ input[type="range"]:hover::-webkit-slider-thumb { background: radial-gradient(ci
         <div class="control"><button class="btn" id="models-update-button"></button></div>
       </div>
       <div class="row item" id="models-disk" data-k="kModels">
-        <div><div class="label find" data-t="modelsDisk"></div><div class="desc" id="models-store"></div></div>
+        <div><div class="label find" data-t="modelsDisk"></div><div class="desc" id="models-store"></div><div class="desc" id="models-not-moved"></div></div>
         <div class="control"><button class="btn" id="models-move" data-t="moveStore"></button></div>
       </div>
       <div class="row item" id="models-memory" data-k="kModels">
@@ -978,6 +978,9 @@ const TEXT = {
   modelAlsoFor: "Also used by {programs}",
   modelsStore: "The models lie in {path}: {size} GB, {free} GB free on its disk.",
   moveStore: "Move…",
+  modelsMoving: "Moving the models to {to} · {percent}%",
+  modelsNoRoom: "The models weren't moved: drive {drive} lacks {need} GB.",
+  modelsNotMoved: "The models weren't moved: the folder can't be written.",
   modelsProgram: "ainit Models {version}",
   modelsDisk: "Disk space",
   modelsMemory: "In memory now",
@@ -1717,8 +1720,17 @@ function renderModels() {
   button.textContent = ["available", "ready"].includes(update.state) ? t("updateTo", newer) : t("checkUpdates");
   button.disabled = ["downloading", "installing"].includes(update.state);
   const store = models.store;
-  $("#models-store").textContent = store && store.path
+  // The store moves to the folder a person chose, or says why it didn't, until it is asked again.
+  const moving = store && store.moving;
+  const failed = store && !moving && store.failed;
+  $("#models-store").textContent = moving
+    ? t("modelsMoving", { to: moving.to, percent: number(moving.total ? Math.min(99, Math.floor(moving.done / moving.total * 100)) : 0) })
+    : store && store.path
     ? t("modelsStore", { path: store.path, size: number((store.size || 0) / 1e9, 1), free: number((store.free || 0) / 1e9, 1) }) : "";
+  $("#models-not-moved").textContent = !failed ? ""
+    : failed.reason === "disk_full" ? t("modelsNoRoom", { drive: failed.drive, need: number(Math.ceil((failed.need || 0) / 1e8) / 10, 1) })
+    : t("modelsNotMoved");
+  $("#models-move").disabled = !!moving;
   $("#models-disk").classList.toggle("hidden", !(store && store.path));
   const loaded = models.loaded || [];
   $("#models-loaded").replaceChildren(...loaded.map(one => h("div", {}, [one.name,

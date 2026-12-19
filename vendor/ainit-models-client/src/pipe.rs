@@ -59,8 +59,8 @@ pub fn trial_name(exe: &Path) -> io::Result<String> {
     Ok(format!(r"\\.\pipe\ainit.models.trial.{sid}.{sum}"))
 }
 
-/// Where the daily copy of the trial model program lies in its repository: the one the person's
-/// own trial builds of programs talk to every day (`docs/transition.md`, section 4).
+/// Where the daily copy of the trial model program lies in its repository: the one that the trial
+/// builds a person works with every day talk to (`docs/protocol.md`, section 1).
 const DAILY: &str = r"models\tmp\preview\models.exe";
 
 /// Whether a `models.exe` is the daily copy.
@@ -591,11 +591,11 @@ mod tests {
     fn a_program_a_person_runs_finds_the_daily_copy_above_it() {
         let place = Place::new("daily");
         let taskbar = place.file(r"ainit\taskbar\target\release\taskbar.exe");
-        let agent = place.file(r"ainit\agent\tmp\preview\agent.exe");
+        let other = place.file(r"ainit\other\tmp\preview\other.exe");
         assert_eq!(daily_above(&taskbar), None, "the model program isn't there");
         let daily = place.file(r"ainit\models\tmp\preview\models.exe");
         assert_eq!(daily_above(&taskbar).unwrap(), daily);
-        assert_eq!(daily_above(&agent).unwrap(), daily);
+        assert_eq!(daily_above(&other).unwrap(), daily);
         // A developer's runs never meet the person's copy by themselves.
         for own in [
             r"ainit\taskbar\target\debug\taskbar.exe",
