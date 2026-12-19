@@ -47,9 +47,9 @@ public static class Asked {
     public static void Answer(bool yes) { PostMessage(GetDlgItem(Window, yes ? 6 : 7), 0x00F5, IntPtr.Zero, IntPtr.Zero); }
 }
 '@
-$failed = 0
+$failed = @{ count = 0 }
 function Say([string] $What, [bool] $Right) {
-    if (-not $Right) { $script:failed++ }
+    if (-not $Right) { $failed.count++ }
     "$(if ($Right) { 'ok  ' } else { 'FAIL' }) $What"
 }
 $program = "$env:LOCALAPPDATA\Programs\ainitShot"
@@ -105,4 +105,4 @@ if ($Case -eq 'another') {
     Say 'nothing runs' (-not (Get-Process ainitShot, models -ErrorAction SilentlyContinue))
 }
 "its settings: $(Test-Path "$env:APPDATA\ainitShot"), its data: $(Test-Path "$env:LOCALAPPDATA\ainitShot")"
-"$failed failed"
+"$($failed.count) failed"

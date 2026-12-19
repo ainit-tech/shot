@@ -52,9 +52,9 @@ function Install([string] $Setup, [string] $More = '') {
     $process.WaitForExit()
     $process.ExitCode
 }
-$failed = 0
+$failed = @{ count = 0 }
 function Say([string] $What, [bool] $Right) {
-    if (-not $Right) { $script:failed++ }
+    if (-not $Right) { $failed.count++ }
     "$(if ($Right) { 'ok  ' } else { 'FAIL' }) $What"
 }
 $program = "$env:LOCALAPPDATA\Programs\ainitShot"
@@ -76,7 +76,7 @@ if ($Case -eq 'online') {
     Say "only the rest of it came: $([int]($came / 1MB)) MB for $([int]($Missing / 1MB)) missing" ($came -lt $Missing + 60MB)
     (Get-Content $log) -match [regex]::Escape($weights) | Select-Object -Last 4
     Save-Screen 'update-online'
-    "$failed failed"
+    "$($failed.count) failed"
     return
 }
 if (Get-Process ainitShot, models -ErrorAction SilentlyContinue) { 'ainitShot or ainit Models runs already: clean the machine first'; return }
@@ -145,4 +145,4 @@ if ($loaded) { $took = Blocks; Say "the model of blocks is called: $took s of th
 $settings = Get-Content "$env:APPDATA\ainitShot\settings.toml"
 Say 'the devices left the settings file' ($Case -eq 'off' -or -not ($settings -match 'on_graphics_card'))
 Save-Screen "update-$Case"
-"$failed failed"
+"$($failed.count) failed"

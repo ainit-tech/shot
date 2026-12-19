@@ -8,9 +8,9 @@
 # Both stay installed; tools\vm\clean.ps1 removes them.
 param([int] $Minutes = 8)
 $ErrorActionPreference = 'Continue'
-$failed = 0
+$failed = @{ count = 0 }
 function Say([string] $What, [bool] $Right) {
-    if (-not $Right) { $script:failed++ }
+    if (-not $Right) { $failed.count++ }
     "$(if ($Right) { 'ok  ' } else { 'FAIL' }) $What"
 }
 $program = "$env:LOCALAPPDATA\Programs\ainitShot"
@@ -53,4 +53,4 @@ Say "loaded: $((@($lines -match ' is ready on the ') -replace '^\S+ \S+ ', '') -
 Say 'ainitShot keeps no models of its own' (-not (Test-Path "$env:LOCALAPPDATA\ainitShot\models"))
 "received over the network meanwhile: $([int](((Get-NetAdapterStatistics | Measure-Object ReceivedBytes -Sum).Sum - $got) / 1MB)) MB"
 Save-Screen 'clean'
-"$failed failed"
+"$($failed.count) failed"
