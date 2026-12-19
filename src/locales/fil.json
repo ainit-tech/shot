@@ -279,6 +279,8 @@
     "modelServer": "Sumagot ng error ang server: susubukan ulit pagkalipas ng dalawang minuto",
     "modelDamaged": "Sira ang dumating na file: ida-download ito ulit pagkalipas ng dalawang minuto",
     "modelDisk": "Hindi ma-save ang model: may espasyo pa ba sa disk? Susubukan ulit pagkalipas ng dalawang minuto",
+    "modelLacking": "Hindi gumagana: wala sa Windows ang mga library ng Microsoft Visual C++",
+    "getLibraries": "I-download mula sa site ng Microsoft",
     "blocksModelDesc": "Hinahanap ang mga block ng window: mga panel, listahan, card. Sa naka-freeze na screen, umiilaw ang block sa ilalim ng mouse, at ang buong window kapag may Ctrl.",
     "modelBeside": "Nasa folder sa tabi ng programa · {size} MB",
     "modelRunsOn": "Kung saan tumatakbo ang model",

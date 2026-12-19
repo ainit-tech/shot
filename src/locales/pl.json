@@ -279,6 +279,8 @@
     "modelServer": "Serwer zwrócił błąd: spróbuję ponownie za dwie minuty",
     "modelDamaged": "Plik dotarł uszkodzony: pobiorę go ponownie za dwie minuty",
     "modelDisk": "Nie udało się zapisać modelu: czy na dysku jest miejsce? Spróbuję ponownie za dwie minuty",
+    "modelLacking": "Nie działa: w systemie Windows brakuje bibliotek Microsoft Visual C++",
+    "getLibraries": "Pobierz z witryny Microsoft",
     "blocksModelDesc": "Znajduje bloki okna: panele, listy, karty. Na zamrożonym ekranie podświetla się blok pod myszą, a z Ctrl całe okno.",
     "modelBeside": "W folderze obok programu · {size} MB",
     "modelRunsOn": "Gdzie działa model",

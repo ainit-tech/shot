@@ -279,6 +279,8 @@
     "modelServer": "Server merespons dengan kesalahan: mencoba lagi dalam dua menit",
     "modelDamaged": "Sebuah file rusak saat diterima: akan diunduh ulang dalam dua menit",
     "modelDisk": "Model tidak dapat disimpan: apakah ruang disk cukup? Mencoba lagi dalam dua menit",
+    "modelLacking": "Tidak berfungsi: Windows tidak memiliki pustaka Microsoft Visual C++",
+    "getLibraries": "Unduh dari situs Microsoft",
     "blocksModelDesc": "Menemukan blok jendela: panel, daftar, kartu. Di layar yang dibekukan, blok di bawah mouse menyala, dan dengan Ctrl seluruh jendela.",
     "modelBeside": "Di folder di samping program · {size} MB",
     "modelRunsOn": "Tempat model berjalan",

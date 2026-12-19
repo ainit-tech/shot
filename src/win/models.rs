@@ -11,7 +11,9 @@
 //! a file, each checked against its SHA-256 before it takes its place, so a file in place is a whole
 //! one. Each model is ready as soon as its own files are, and its download can be paused apart. A
 //! download cut short goes on from where it stopped; without a connection it waits a little and
-//! tries again. Until a model is downloaded, what needs it does without it. A model is
+//! tries again. Until a model is downloaded, what needs it does without it. ONNX Runtime needs
+//! Microsoft's Visual C++ libraries, which a clean Windows hasn't: without them nothing is
+//! downloaded, the settings window says why, and the download begins once they are there. A model is
 //! loaded when it is first needed and let go some time after it was last used: loading takes
 //! seconds, and a loaded model holds much memory. Each model runs on the graphics card or on the
 //! processor, as the settings say; one the card can't run runs on the processor. The model of
@@ -27,9 +29,12 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use windows_sys::Win32::Foundation::HWND;
+use windows_sys::Win32::Foundation::{FreeLibrary, HWND};
+use windows_sys::Win32::System::LibraryLoader::LoadLibraryExW;
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
 use windows_sys::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
+use windows_sys::core::PCWSTR;
+use windows_sys::w;
 
 use super::http::{self, Failure, Get};
 use super::{app, capture, overlay, preferences};
@@ -51,6 +56,8 @@ const KEPT: Duration = Duration::from_secs(10 * 60);
 /// failure before they try again.
 const FIRST: Duration = Duration::from_secs(20);
 const AGAIN: Duration = Duration::from_secs(2 * 60);
+/// How often the program looks whether Windows has got the libraries its models need.
+const LOOK: Duration = Duration::from_secs(10);
 /// How often the window hears how a download goes.
 const REPORT: Duration = Duration::from_millis(250);
 
@@ -164,6 +171,11 @@ const BLOCKS: [Download; 2] = [
     },
 ];
 
+/// The libraries of Microsoft's Visual C++ that ONNX Runtime 1.31 is linked with, each after those it
+/// needs itself. The provider of WebGPU needs MSVCP140_ATOMIC_WAIT.dll too: without it the card can't
+/// run the models, and the processor does.
+const LIBRARIES: [PCWSTR; 4] = [w!("VCRUNTIME140.dll"), w!("VCRUNTIME140_1.dll"), w!("MSVCP140.dll"), w!("MSVCP140_1.dll")];
+
 /// The places in the list of ONNX Runtime and of the provider of WebGPU and its compiler.
 const RUNTIME: usize = 0;
 const PROVIDER: usize = 1;
@@ -187,6 +199,8 @@ const BLOCKS_VERSION: &str = "0.10-alpha";
 pub enum State {
     /// The settings don't want it: it isn't downloaded, and what was is removed.
     Off,
+    /// Windows lacks the libraries the models run with: it isn't downloaded, and what was stays.
+    Lacking,
     /// To be downloaded, soon or again after a problem.
     Waiting(Option<Problem>),
     Downloading,
@@ -348,7 +362,7 @@ fn status_of(which: Which) -> Status {
 /// How far OpenAI Privacy Filter has come while it is wanted and not downloaded, from 0 to 1.
 pub fn coming() -> Option<f32> {
     let status = status();
-    let coming = !matches!(status.state, State::Off | State::Ready);
+    let coming = !matches!(status.state, State::Off | State::Lacking | State::Ready);
     coming.then(|| if status.total == 0 { 0.0 } else { status.done as f32 / status.total as f32 })
 }
 
@@ -402,6 +416,7 @@ fn described_status(which: Which) -> Value {
     let status = status_of(which);
     let (state, problem) = match status.state {
         State::Off => ("off", None),
+        State::Lacking => ("lacking", None),
         State::Waiting(problem) => ("waiting", problem),
         State::Downloading => ("downloading", None),
         State::Paused => ("paused", None),
@@ -468,12 +483,15 @@ fn run() {
         };
         remove(wanted);
         count();
+        let runs = can_run();
         // The models to download now, in the order they come.
         let mut coming = Vec::new();
         for which in [Which::Blocks, Which::Filter] {
             let place = which.place();
             if !wanted[place] {
                 set_state(which, State::Off);
+            } else if !runs {
+                set_state(which, State::Lacking);
             } else if which.needs().all(Download::done) {
                 set_state(which, State::Ready);
             } else if paused[place] {
@@ -483,7 +501,9 @@ fn run() {
             }
         }
         if coming.is_empty() {
-            wait(None);
+            // Whoever installs the libraries need not start the program again.
+            let lacking = !runs && wanted.contains(&true);
+            wait(lacking.then_some(LOOK));
             continue;
         }
         if first {
@@ -539,6 +559,15 @@ fn download(coming: &[Which]) -> Result<(), Stop> {
         thread::spawn(make_ready);
     }
     Ok(())
+}
+
+/// Whether Windows has the libraries ONNX Runtime needs. Each is looked for as Windows looks for
+/// them when it loads ONNX Runtime: beside the program, in its own folder and in those of PATH.
+fn can_run() -> bool {
+    LIBRARIES.iter().all(|&library| unsafe {
+        let found = LoadLibraryExW(library, std::ptr::null_mut(), 0);
+        !found.is_null() && FreeLibrary(found) != 0
+    })
 }
 
 /// Waits until the wish changes or, if given, the time passes; whether the wish changed.
@@ -953,10 +982,10 @@ fn beside() -> Option<PathBuf> {
     beside.join("model.json").is_file().then_some(beside)
 }
 
-/// The folder of the model of the blocks of a window, if the settings want it and it is there:
-/// next to the program, or downloaded whole.
+/// The folder of the model of the blocks of a window, if the settings want it, Windows can run it and
+/// it is there: next to the program, or downloaded whole.
 fn blocks_folder() -> Option<PathBuf> {
-    if !lock(&WISH).wanted[Which::Blocks.place()] {
+    if !lock(&WISH).wanted[Which::Blocks.place()] || status_of(Which::Blocks).state == State::Lacking {
         return None;
     }
     beside().or_else(|| BLOCKS.iter().all(Download::done).then(|| folder().join(BLOCKS_FOLDER)))
@@ -1088,6 +1117,24 @@ mod tests {
         assert_eq!(unzip(&header(0, text), text.len() as u64).as_deref(), Some(&text[..]));
         assert_eq!(unzip(&header(9, text), text.len() as u64), None);
         assert_eq!(unzip(b"PK\x01\x02", 4), None);
+    }
+
+    /// Where Windows lacks the libraries the models run with, masking goes by the rules and promises no
+    /// more, no block lights up, and the settings window hears why.
+    #[test]
+    fn a_windows_without_the_libraries_has_no_models() {
+        let place = |which: Which| which.place();
+        let before = *lock(&STATUS);
+        for which in [Which::Filter, Which::Blocks] {
+            lock(&STATUS)[place(which)].state = State::Lacking;
+        }
+        lock(&WISH).wanted = [true; 2];
+        assert_eq!(coming(), None);
+        assert!(!filter_ready() && find("Иван Петров").is_none());
+        assert!(blocks_folder().is_none() && !blocks_ready());
+        assert_eq!(described_status(Which::Filter)["state"], "lacking");
+        lock(&WISH).wanted = [false; 2];
+        *lock(&STATUS) = before;
     }
 
     #[test]

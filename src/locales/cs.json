@@ -279,6 +279,8 @@
     "modelServer": "Server vrátil chybu: zkusím to znovu za dvě minuty",
     "modelDamaged": "Soubor přišel poškozený: stáhnu ho znovu za dvě minuty",
     "modelDisk": "Model se nepodařilo uložit: je na disku místo? Zkusím to znovu za dvě minuty",
+    "modelLacking": "Nefunguje: ve Windows chybí knihovny Microsoft Visual C++",
+    "getLibraries": "Stáhnout z webu Microsoftu",
     "blocksModelDesc": "Najde bloky okna: panely, seznamy, karty. Na zmrazené obrazovce se zvýrazní blok pod myší, s Ctrl celé okno.",
     "modelBeside": "Ve složce vedle programu · {size} MB",
     "modelRunsOn": "Kde model běží",

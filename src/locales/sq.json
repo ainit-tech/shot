@@ -279,6 +279,8 @@
     "modelServer": "Serveri u përgjigj me një gabim: provohet sërish pas dy minutash",
     "modelDamaged": "Një skedar erdhi i dëmtuar: do të shkarkohet sërish pas dy minutash",
     "modelDisk": "Modeli nuk u ruajt dot: a ka vend në disk? Provohet sërish pas dy minutash",
+    "modelLacking": "Nuk punon: Windows-it i mungojnë libraritë Microsoft Visual C++",
+    "getLibraries": "Shkarko nga faqja e Microsoft-it",
     "blocksModelDesc": "Gjen blloqet e dritares: panele, lista, karta. Në ekranin e ngrirë ndriçon blloku nën miun, ndërsa me Ctrl e gjithë dritarja.",
     "modelBeside": "Në dosjen pranë programit · {size} MB",
     "modelRunsOn": "Ku punon modeli",

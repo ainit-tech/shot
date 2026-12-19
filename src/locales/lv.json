@@ -279,6 +279,8 @@
     "modelServer": "Serveris atgrieza kļūdu: mēģināšu vēlreiz pēc divām minūtēm",
     "modelDamaged": "Kāds fails pienāca bojāts: lejupielādēšu to vēlreiz pēc divām minūtēm",
     "modelDisk": "Modeli neizdevās saglabāt: vai diskā ir vieta? Mēģināšu vēlreiz pēc divām minūtēm",
+    "modelLacking": "Nedarbojas: sistēmā Windows nav Microsoft Visual C++ bibliotēku",
+    "getLibraries": "Lejupielādēt no Microsoft vietnes",
     "blocksModelDesc": "Atrod loga blokus: paneļus, sarakstus, kartītes. Iesaldētajā ekrānā izgaismojas bloks zem peles, bet ar Ctrl – viss logs.",
     "modelBeside": "Mapē blakus programmai · {size} MB",
     "modelRunsOn": "Kur darbojas modelis",

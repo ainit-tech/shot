@@ -279,6 +279,8 @@
     "modelServer": "Sunucu bir hatayla yanıt verdi: iki dakika sonra yeniden denenecek",
     "modelDamaged": "Bir dosya bozuk geldi: iki dakika sonra yeniden indirilecek",
     "modelDisk": "Model kaydedilemedi: diskte yer var mı? İki dakika sonra yeniden denenecek",
+    "modelLacking": "Çalışmıyor: Windows'ta Microsoft Visual C++ kitaplıkları yok",
+    "getLibraries": "Microsoft sitesinden indir",
     "blocksModelDesc": "Pencerenin bloklarını bulur: paneller, listeler, kartlar. Donmuş ekranda farenin altındaki blok parlar, Ctrl ile de tüm pencere.",
     "modelBeside": "Programın yanındaki klasörde · {size} MB",
     "modelRunsOn": "Modelin çalıştığı yer",

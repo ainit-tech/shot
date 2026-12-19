@@ -924,6 +924,8 @@ const TEXT = {
   modelServer: "The server answered with an error: trying again in two minutes",
   modelDamaged: "A file came damaged: it is downloaded again in two minutes",
   modelDisk: "The model couldn't be saved: is there room on the disk? Trying again in two minutes",
+  modelLacking: "Doesn't work: Windows lacks Microsoft's Visual C++ libraries",
+  getLibraries: "Download from Microsoft's site",
   blocksModelDesc: "Finds the blocks of a window: panels, lists, cards. On the frozen screen the block under the mouse lights up, and with Ctrl the whole window.",
   modelBeside: "In the folder next to the program · {size} MB",
   modelRunsOn: "Where the model runs",
@@ -1594,7 +1596,8 @@ for (const button of $$("#frames [data-frames]")) {
 for (const name of ["filter", "blocks"]) {
   $(`#${name}-pause`).addEventListener("click", () => {
     const model = state.models && state.models[name];
-    send({ type: "pauseModels", model: name, paused: !!model && model.state !== "paused" });
+    if (model && model.state === "lacking") send({ type: "getLibraries" });
+    else send({ type: "pauseModels", model: name, paused: !!model && model.state !== "paused" });
   });
 }
 
@@ -1649,16 +1652,19 @@ function renderModel(name, model) {
     downloading: () => t("modelDownloading", { ...sizes, percent: number(Math.min(99, Math.floor(share * 100))), speed: number(model.speed / 1e6, 1) }),
     paused: () => t("modelPaused", sizes),
     ready: () => model.beside ? t("modelBeside", { size: number(model.beside / 1e6, 1) }) : t("modelReady", sizes),
+    lacking: () => t("modelLacking"),
   }[model.state];
   $(`#${name}-state`).textContent = says ? says() : "";
   const coming = ["waiting", "downloading", "paused"].includes(model.state);
   $(`#${name}-meter`).classList.toggle("hidden", !coming);
   $(`#${name}-fill`).style.width = `${(share * 100).toFixed(1)}%`;
+  // Where Windows lacks the libraries the models run with, the button leads to them.
+  const lacking = model.state === "lacking";
   const pause = $(`#${name}-pause`);
-  pause.classList.toggle("hidden", !coming);
-  pause.textContent = t(model.state === "paused" ? "resume" : "pause");
+  pause.classList.toggle("hidden", !coming && !lacking);
+  pause.textContent = t(lacking ? "getLibraries" : model.state === "paused" ? "resume" : "pause");
   $(`#${name}-version`).textContent = model.version || "";
-  $(`#${name}-place`).classList.toggle("hidden", model.state === "off");
+  $(`#${name}-place`).classList.toggle("hidden", model.state === "off" || lacking);
 }
 
 // About: the program and its version, its updates, a way to support it, and its site, its source

@@ -279,6 +279,8 @@
     "modelServer": "Strežnik je vrnil napako: znova poskusim čez dve minuti",
     "modelDamaged": "Datoteka je prispela poškodovana: znova jo prenesem čez dve minuti",
     "modelDisk": "Modela ni bilo mogoče shraniti: je na disku dovolj prostora? Znova poskusim čez dve minuti",
+    "modelLacking": "Ne deluje: v sistemu Windows manjkajo knjižnice Microsoft Visual C++",
+    "getLibraries": "Prenesi z Microsoftovega spletnega mesta",
     "blocksModelDesc": "Najde bloke okna: plošče, sezname, kartice. Na zamrznjenem zaslonu zasveti blok pod miško, s Ctrl pa celotno okno.",
     "modelBeside": "V mapi poleg programa · {size} MB",
     "modelRunsOn": "Kje teče model",

@@ -279,6 +279,8 @@
     "modelServer": "Server xəta ilə cavab verdi: iki dəqiqədən sonra yenidən cəhd ediləcək",
     "modelDamaged": "Fayl zədəli gəldi: iki dəqiqədən sonra yenidən endiriləcək",
     "modelDisk": "Modeli yadda saxlamaq alınmadı: diskdə yer varmı? İki dəqiqədən sonra yenidən cəhd ediləcək",
+    "modelLacking": "İşləmir: Windows-da Microsoft Visual C++ kitabxanaları yoxdur",
+    "getLibraries": "Microsoft saytından endir",
     "blocksModelDesc": "Pəncərənin bloklarını tapır: panellər, siyahılar, kartlar. Dondurulmuş ekranda siçanın altındakı blok işıqlanır, Ctrl ilə isə bütün pəncərə.",
     "modelBeside": "Proqramın yanındakı qovluqda · {size} MB",
     "modelRunsOn": "Model harada işləyir",

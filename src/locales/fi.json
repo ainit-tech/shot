@@ -279,6 +279,8 @@
     "modelServer": "Palvelin palautti virheen: yritetään uudelleen kahden minuutin kuluttua",
     "modelDamaged": "Tiedosto saapui vioittuneena: se ladataan uudelleen kahden minuutin kuluttua",
     "modelDisk": "Mallia ei voitu tallentaa: onko levyllä tilaa? Yritetään uudelleen kahden minuutin kuluttua",
+    "modelLacking": "Ei toimi: Windowsista puuttuvat Microsoft Visual C++ -kirjastot",
+    "getLibraries": "Lataa Microsoftin sivustolta",
     "blocksModelDesc": "Löytää ikkunan lohkot: paneelit, luettelot, kortit. Jäädytetyllä näytöllä hiiren alla oleva lohko korostuu, ja Ctrl-näppäimellä koko ikkuna.",
     "modelBeside": "Ohjelman vieressä olevassa kansiossa · {size} Mt",
     "modelRunsOn": "Missä malli toimii",

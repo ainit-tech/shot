@@ -13,6 +13,9 @@ pub const SUPPORT: &str = "/support";
 /// The program's source code: its mirror on GitHub, which people know and can open anywhere. The
 /// repository itself lives on SourceCraft.
 pub const SOURCE: &str = "https://github.com/ainit-tech/shot";
+/// Microsoft's package of the Visual C++ libraries for 64-bit Windows 10 and 11, the newest one: an
+/// address of Microsoft's that stays.
+pub const LIBRARIES: &str = "https://aka.ms/vc14/vc_redist.x64.exe";
 
 /// A page of the site in a language of the program: in that language where the site speaks it,
 /// in English otherwise. `path` starts with a slash; the overview is "/".

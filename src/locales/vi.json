@@ -279,6 +279,8 @@
     "modelServer": "Máy chủ trả về lỗi: sẽ thử lại sau hai phút",
     "modelDamaged": "Một tệp bị hỏng khi tải về: sẽ tải lại sau hai phút",
     "modelDisk": "Không lưu được mô hình: ổ đĩa còn chỗ trống không? Sẽ thử lại sau hai phút",
+    "modelLacking": "Không hoạt động: Windows thiếu thư viện Microsoft Visual C++",
+    "getLibraries": "Tải từ trang của Microsoft",
     "blocksModelDesc": "Tìm các khối của cửa sổ: bảng, danh sách, thẻ. Trên màn hình đóng băng, khối dưới con trỏ chuột sáng lên, và với Ctrl là cả cửa sổ.",
     "modelBeside": "Trong thư mục cạnh chương trình · {size} MB",
     "modelRunsOn": "Nơi mô hình chạy",

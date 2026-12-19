@@ -279,6 +279,8 @@
     "modelServer": "A szerver hibával válaszolt: újrapróbálás két perc múlva",
     "modelDamaged": "Egy fájl sérülten érkezett: két perc múlva újra letöltődik",
     "modelDisk": "Nem sikerült menteni a modellt: van elég hely a lemezen? Újrapróbálás két perc múlva",
+    "modelLacking": "Nem működik: a Windowsból hiányoznak a Microsoft Visual C++ könyvtárak",
+    "getLibraries": "Letöltés a Microsoft webhelyéről",
     "blocksModelDesc": "Megtalálja az ablak blokkjait: paneleket, listákat, kártyákat. A kimerevített képernyőn az egér alatti blokk világít, Ctrl-lal pedig az egész ablak.",
     "modelBeside": "A program melletti mappában · {size} MB",
     "modelRunsOn": "Hol fut a modell",

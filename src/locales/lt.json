@@ -279,6 +279,8 @@
     "modelServer": "Serveris grąžino klaidą: bus bandoma dar kartą po dviejų minučių",
     "modelDamaged": "Failas atėjo sugadintas: po dviejų minučių jis bus atsisiųstas iš naujo",
     "modelDisk": "Nepavyko įrašyti modelio: ar diske yra vietos? Bus bandoma dar kartą po dviejų minučių",
+    "modelLacking": "Neveikia: sistemoje „Windows“ nėra „Microsoft Visual C++“ bibliotekų",
+    "getLibraries": "Atsisiųsti iš „Microsoft“ svetainės",
     "blocksModelDesc": "Randa lango blokus: skydelius, sąrašus, korteles. Užšaldytame ekrane užsidega blokas po pele, o su Ctrl – visas langas.",
     "modelBeside": "Aplanke šalia programos · {size} MB",
     "modelRunsOn": "Kur veikia modelis",

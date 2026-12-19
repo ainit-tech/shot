@@ -331,6 +331,11 @@ fn heard(message: &str) {
             }
         }
         "support" => app::open_site(site::SUPPORT),
+        "getLibraries" => {
+            if let Err(problem) = shell::open(site::LIBRARIES) {
+                app::notify(tr("The site didn't open"), &problem);
+            }
+        }
         _ => {}
     }
 }
@@ -597,10 +602,10 @@ mod tests {
     }
 
     /// Shows the settings window in every language the program speaks: every text of the page has
-    /// its translation, those its elements show and those its script writes, and the page says
-    /// which language it is in. With `SCREENSHOT_PREVIEW=<folder>` it saves the first section and
-    /// a query button opened in each: `LOCALAPPDATA=<folder> cargo test -p ainitshot speaks_every
-    /// -- --ignored`.
+    /// its translation, those its elements show and those its script writes, the page says which
+    /// language it is in, and the longest lines of the section Models stay in their rows. With
+    /// `SCREENSHOT_PREVIEW=<folder>` it saves the first section, a query button opened and the section
+    /// Models in each: `LOCALAPPDATA=<folder> cargo test -p ainitshot speaks_every -- --ignored`.
     #[test]
     #[ignore]
     fn the_settings_window_speaks_every_language() {
@@ -618,7 +623,21 @@ mod tests {
                     .flatMap(e => [e.dataset.t, e.dataset.tTitle, e.dataset.tAria, e.dataset.tPlaceholder, e.dataset.k])
                     .filter(Boolean).concat(Object.keys(TEXT)))]
                     .filter(key => !(TEXT[key] && (state.language === 'en' || state.texts[key])))";
-                seen.push(evaluate(&format!("document.documentElement.lang + ' ' + JSON.stringify({missing})")));
+                // The longest lines of the section Models: what Windows lacks, and where to get it.
+                evaluate(
+                    "{ document.querySelector('nav [data-section=models]').click();
+                        const lacking = { state: 'lacking', problem: null, done: 0, total: 965000000, speed: 0, version: '7ffa9a0' };
+                        heard({ type: 'models', models: { filter: lacking, blocks: lacking, ran: {} } }); }",
+                );
+                let out = "[...document.querySelectorAll('#models .row > *, #models .model-line > *')].filter(e => e.checkVisibility()
+                    && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline'
+                        || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1
+                        || e.getBoundingClientRect().left < e.parentElement.getBoundingClientRect().left - 1)).map(e => e.id || e.className)";
+                if let Some(folder) = &preview {
+                    pump_until(1, || false);
+                    save_page(&folder.join(format!("settings-{}-lacking.png", language.code())));
+                }
+                seen.push(evaluate(&format!("document.documentElement.lang + ' ' + JSON.stringify({missing}) + ' ' + JSON.stringify({out})")));
                 if let Some(folder) = &preview {
                     evaluate("document.querySelector('nav [data-section=general]').click()");
                     pump_until(1, || false);
@@ -632,7 +651,7 @@ mod tests {
         close();
         browser::close();
         assert!(ready, "the page didn't get its settings");
-        let expected: Vec<String> = Language::all().chain([Language::RU]).map(|l| format!("\"{} []\"", l.code())).collect();
+        let expected: Vec<String> = Language::all().chain([Language::RU]).map(|l| format!("\"{} [] []\"", l.code())).collect();
         assert_eq!(seen, expected);
     }
 
@@ -791,6 +810,16 @@ mod tests {
             seen.push(evaluate("document.querySelector('#blocks-state').textContent + ' | ' + document.querySelector('#blocks-version').textContent"));
             evaluate("told.length = 0; document.querySelector('#filter-pause').click(); document.querySelector('#blocks-pause').click()");
             seen.push(told("m.type + ':' + m.model + ':' + m.paused"));
+            // Where Windows lacks Microsoft's libraries the models don't run: the section says why, has no
+            // place to choose for them, and its button leads to the libraries.
+            evaluate(&models(&filter("lacking", 0), &blocks("lacking", 0, ""), "{}"));
+            look("models-lacking");
+            seen.push(evaluate(
+                "document.querySelector('#filter-state').textContent + ' | ' + document.querySelector('#blocks-pause').textContent
+                    + ' | ' + document.querySelector('#filter-place').checkVisibility() + ' ' + document.querySelector('#filter-meter').checkVisibility()",
+            ));
+            evaluate("told.length = 0; document.querySelector('#filter-pause').click(); document.querySelector('#blocks-pause').click()");
+            seen.push(told("m.type"));
             // The model of blocks is always there, as the other one is, and so in the search; next
             // to the program, as in a test build, it says so and shows its own version.
             let search = |word: &str| format!("{{ const s = document.querySelector('#search'); s.value = '{word}'; s.dispatchEvent(new Event('input')); }}");
@@ -903,6 +932,8 @@ mod tests {
                 "\"39% · 380 из 951 МБ · 12,3 МБ/с | 40%\"",
                 "\"Скоро начнёт скачиваться · 99 МБ | 0.10-alpha\"",
                 r#""[\"pauseModels:filter:true\",\"pauseModels:blocks:true\"]""#,
+                "\"Не работает: в Windows нет библиотек Microsoft Visual C++ | Скачать с сайта Microsoft | false false\"",
+                r#""[\"getLibraries\",\"getLibraries\"]""#,
                 "\"true 1\"",
                 "\"Скачана · 99 МБ\"",
                 "\"7ffa9a0 | 0.2 | В папке рядом с программой · 2,4 МБ\"",

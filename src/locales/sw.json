@@ -279,6 +279,8 @@
     "modelServer": "Seva ilijibu kwa hitilafu: itajaribu tena baada ya dakika mbili",
     "modelDamaged": "Faili moja ilifika ikiwa imeharibika: itapakuliwa tena baada ya dakika mbili",
     "modelDisk": "Modeli haikuweza kuhifadhiwa: je, kuna nafasi kwenye diski? Itajaribu tena baada ya dakika mbili",
+    "modelLacking": "Haifanyi kazi: Windows haina maktaba za Microsoft Visual C++",
+    "getLibraries": "Pakua kutoka tovuti ya Microsoft",
     "blocksModelDesc": "Hupata vizuizi vya dirisha: paneli, orodha, kadi. Kwenye skrini iliyogandishwa kizuizi kilicho chini ya kipanya huangaza, na kwa Ctrl dirisha zima.",
     "modelBeside": "Kwenye folda kando ya programu · {size} MB",
     "modelRunsOn": "Mahali modeli inapoendeshwa",

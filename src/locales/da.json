@@ -279,6 +279,8 @@
     "modelServer": "Serveren svarede med en fejl: prøver igen om to minutter",
     "modelDamaged": "En fil kom beskadiget frem: den downloades igen om to minutter",
     "modelDisk": "Modellen kunne ikke gemmes: er der plads på disken? Prøver igen om to minutter",
+    "modelLacking": "Virker ikke: Windows mangler Microsofts Visual C++-biblioteker",
+    "getLibraries": "Hent fra Microsofts websted",
     "blocksModelDesc": "Finder vinduets blokke: paneler, lister, kort. På den frosne skærm lyser blokken under musen op, og med Ctrl hele vinduet.",
     "modelBeside": "I mappen ved siden af programmet · {size} MB",
     "modelRunsOn": "Hvor modellen kører",

@@ -279,6 +279,8 @@
     "modelServer": "服务器返回了错误：两分钟后重试",
     "modelDamaged": "有文件已损坏：两分钟后重新下载",
     "modelDisk": "无法保存模型：磁盘空间是否足够？两分钟后重试",
+    "modelLacking": "无法运行：Windows 缺少 Microsoft Visual C++ 库",
+    "getLibraries": "从 Microsoft 网站下载",
     "blocksModelDesc": "查找窗口中的区块：面板、列表、卡片。在冻结的屏幕上，鼠标下的区块会亮起，按住 Ctrl 时则是整个窗口。",
     "modelBeside": "在程序旁边的文件夹中 · {size} MB",
     "modelRunsOn": "模型运行位置",

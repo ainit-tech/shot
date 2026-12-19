@@ -279,6 +279,8 @@
     "modelServer": "Servern svarade med ett fel: försöker igen om två minuter",
     "modelDamaged": "En fil kom fram skadad: den laddas ned igen om två minuter",
     "modelDisk": "Modellen kunde inte sparas: finns det plats på disken? Försöker igen om två minuter",
+    "modelLacking": "Fungerar inte: Windows saknar biblioteken för Microsoft Visual C++",
+    "getLibraries": "Ladda ned från Microsofts webbplats",
     "blocksModelDesc": "Hittar blocken i ett fönster: paneler, listor, kort. På den frysta skärmen lyser blocket under musen upp, och med Ctrl hela fönstret.",
     "modelBeside": "I mappen bredvid programmet · {size} MB",
     "modelRunsOn": "Var modellen körs",

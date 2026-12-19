@@ -279,6 +279,8 @@
     "modelServer": "Poslužitelj je vratio pogrešku: pokušat ću ponovno za dvije minute",
     "modelDamaged": "Datoteka je stigla oštećena: preuzet ću je ponovno za dvije minute",
     "modelDisk": "Model nije bilo moguće spremiti: ima li mjesta na disku? Pokušat ću ponovno za dvije minute",
+    "modelLacking": "Ne radi: u sustavu Windows nedostaju biblioteke Microsoft Visual C++",
+    "getLibraries": "Preuzmi s Microsoftove stranice",
     "blocksModelDesc": "Pronalazi blokove prozora: ploče, popise, kartice. Na zamrznutom zaslonu osvijetli se blok ispod miša, a s Ctrl cijeli prozor.",
     "modelBeside": "U mapi pokraj programa · {size} MB",
     "modelRunsOn": "Gdje model radi",

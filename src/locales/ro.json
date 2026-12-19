@@ -279,6 +279,8 @@
     "modelServer": "Serverul a răspuns cu o eroare: o nouă încercare peste două minute",
     "modelDamaged": "Un fișier a sosit deteriorat: va fi descărcat din nou peste două minute",
     "modelDisk": "Modelul nu a putut fi salvat: este loc pe disc? O nouă încercare peste două minute",
+    "modelLacking": "Nu funcționează: din Windows lipsesc bibliotecile Microsoft Visual C++",
+    "getLibraries": "Descarcă de pe site-ul Microsoft",
     "blocksModelDesc": "Găsește blocurile unei ferestre: panouri, liste, carduri. Pe ecranul înghețat se luminează blocul de sub mouse, iar cu Ctrl întreaga fereastră.",
     "modelBeside": "În folderul de lângă program · {size} MB",
     "modelRunsOn": "Unde rulează modelul",

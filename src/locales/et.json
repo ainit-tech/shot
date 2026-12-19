@@ -279,6 +279,8 @@
     "modelServer": "Server tagastas vea: proovin kahe minuti pärast uuesti",
     "modelDamaged": "Üks fail saabus rikutuna: laadin selle kahe minuti pärast uuesti alla",
     "modelDisk": "Mudelit ei õnnestunud salvestada: kas kettal on ruumi? Proovin kahe minuti pärast uuesti",
+    "modelLacking": "Ei tööta: Windowsis puuduvad Microsoft Visual C++ teegid",
+    "getLibraries": "Laadi alla Microsofti saidilt",
     "blocksModelDesc": "Leiab akna plokid: paneelid, loendid, kaardid. Külmutatud ekraanil süttib hiire all olev plokk ja Ctrl-iga kogu aken.",
     "modelBeside": "Programmi kõrval olevas kaustas · {size} MB",
     "modelRunsOn": "Kus mudel töötab",

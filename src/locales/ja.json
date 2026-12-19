@@ -279,6 +279,8 @@
     "modelServer": "サーバーがエラーを返しました: 2分後にもう一度試します",
     "modelDamaged": "ファイルが破損していました: 2分後にもう一度ダウンロードします",
     "modelDisk": "モデルを保存できませんでした: ディスクに空きはありますか？2分後にもう一度試します",
+    "modelLacking": "動作しません: Windows に Microsoft Visual C++ のライブラリがありません",
+    "getLibraries": "Microsoft のサイトからダウンロード",
     "blocksModelDesc": "ウィンドウのブロック（パネル、リスト、カードなど）を見つけます。静止した画面ではマウスの下のブロックが光り、Ctrl を押すとウィンドウ全体が光ります。",
     "modelBeside": "プログラムの隣のフォルダーにあります · {size} MB",
     "modelRunsOn": "モデルの実行場所",

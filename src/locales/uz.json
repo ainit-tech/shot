@@ -279,6 +279,8 @@
     "modelServer": "Server xato bilan javob berdi: ikki daqiqadan soʻng qayta urinib koʻriladi",
     "modelDamaged": "Fayl buzilgan holda keldi: u ikki daqiqadan soʻng qayta yuklab olinadi",
     "modelDisk": "Modelni saqlab boʻlmadi: diskda joy bormi? Ikki daqiqadan soʻng qayta urinib koʻriladi",
+    "modelLacking": "Ishlamaydi: Windows’da Microsoft Visual C++ kutubxonalari yoʻq",
+    "getLibraries": "Microsoft saytidan yuklab olish",
     "blocksModelDesc": "Oyna bloklarini topadi: panellar, roʻyxatlar, kartochkalar. Muzlatilgan ekranda sichqoncha ostidagi blok yonadi, Ctrl bilan esa butun oyna.",
     "modelBeside": "Dastur yonidagi jildda · {size} MB",
     "modelRunsOn": "Model qayerda ishlaydi",
