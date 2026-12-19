@@ -64,6 +64,7 @@
     "No text found": "Teksto nerasta",
     "No private data found": "Asmens duomenų nerasta",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Vardų ir adresų neieškoma, kol neatsisiųstas modelis: {} %",
+    "Names and addresses weren't looked for: the model isn't loaded": "Vardų ir adresų neieškota: modelis neįkeltas",
     "Smart masking is ready": "Išmanusis slėpimas paruoštas",
     "Selection by blocks is ready": "Žymėjimas blokais paruoštas",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "„OpenAI Privacy Filter“ atsisiųstas: dabar paslepiami ir vardai bei adresai.",

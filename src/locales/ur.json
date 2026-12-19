@@ -64,6 +64,7 @@
     "No text found": "کوئی متن نہیں ملا",
     "No private data found": "کوئی ذاتی معلومات نہیں ملیں",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "ماڈل ڈاؤن لوڈ ہونے تک نام اور پتے تلاش نہیں کیے جاتے: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "نام اور پتے تلاش نہیں کیے گئے: ماڈل لوڈ نہیں ہے",
     "Smart masking is ready": "ذہین چھپاؤ تیار ہے",
     "Selection by blocks is ready": "بلاکس سے انتخاب تیار ہے",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter ڈاؤن لوڈ ہو گیا: اب نام اور پتے بھی چھپائے جاتے ہیں۔",

@@ -64,6 +64,7 @@
     "No text found": "ምንም ጽሑፍ አልተገኘም",
     "No private data found": "ምንም የግል መረጃ አልተገኘም",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "ሞዴሉ እስኪወርድ ድረስ ስሞችና አድራሻዎች አይፈለጉም: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "ስሞችና አድራሻዎች አልተፈለጉም፦ ሞዴሉ አልተጫነም",
     "Smart masking is ready": "ብልህ መደበቅ ዝግጁ ነው",
     "Selection by blocks is ready": "በክፍሎች መምረጥ ዝግጁ ነው",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter ወርዷል: አሁን ስሞችና አድራሻዎችም ይደበቃሉ።",

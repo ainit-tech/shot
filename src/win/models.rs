@@ -21,8 +21,8 @@ use std::time::{Duration, Instant};
 
 use ainit_models_client::tasks::{Block, FindBlocks, FindPrivate, Private, PrivateKind};
 use ainit_models_client::{
-    Adopt, Adopted, Device, ErrorKind, Events, Hold, HoldState, Holding, Mode, Models, Placement, Program, Settings as Shared,
-    Urgency, View, Want,
+    Adopt, Adopted, Call, Device, ErrorKind, Events, Hold, HoldState, Holding, Mode, Models, Part, Placement, Program, Reason,
+    Settings as Shared, Urgency, View, Want,
 };
 use serde_json::{Value, json};
 use windows_sys::Win32::Foundation::HWND;
@@ -48,6 +48,10 @@ const PROGRAM: &str = "ainitShot";
 /// How long the handover waits for ainit Models to come before it gives again: it is woken
 /// sooner when ainit Models is installed.
 const AGAIN: Duration = Duration::from_secs(5 * 60);
+/// How long a call is waited for while it waits for what may never come, such as free memory, and
+/// how long in all: a slow computer loads OpenAI Privacy Filter in a minute.
+const PATIENCE: Duration = Duration::from_secs(5);
+const ANSWER: Duration = Duration::from_secs(2 * 60);
 
 /// A feature of the program that runs on a model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -145,6 +149,9 @@ struct Wish {
 
 static WISH: Mutex<Wish> = Mutex::new(Wish { wanted: [false; 2], kept: [false; 2], frozen: false, named: false });
 static MODELS: OnceLock<Models> = OnceLock::new();
+/// The turn of the frozen screen: each time it begins or ends, it is another one. What was asked of a
+/// model for a turn that is over is needed no more.
+static TURN: AtomicU64 = AtomicU64::new(0);
 static WINDOW: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 /// The holds of the models, each with the urgency it was made with.
 static HOLDS: Mutex<[Option<(Holding, Urgency)>; 2]> = Mutex::new([None, None]);
@@ -233,6 +240,7 @@ fn wish(settings: &Settings) {
 
 /// The screen is frozen, or no longer: a model not kept loaded all the time is held meanwhile.
 pub fn frozen(frozen: bool) {
+    TURN.fetch_add(1, Ordering::AcqRel);
     lock(&WISH).frozen = frozen;
     if let Some(models) = MODELS.get() {
         hold(models);
@@ -430,8 +438,46 @@ pub fn blocks(picture: Image, scale: f32) -> Option<Result<Tree, String>> {
 
 fn find_blocks(models: &Models, picture: Image, scale: f32) -> Result<Tree, String> {
     let find = FindBlocks::new(picture.width, picture.height, f64::from(scale), picture.pixels).contract(Feature::Blocks.contract());
-    let found = models.find_blocks(find).wait().map_err(|error| error.to_string())?;
+    let found = answered(models.find_blocks(find), PATIENCE)?;
     Ok(Tree::from_given(&given(&found.blocks)))
+}
+
+/// The answer of a call, waited for while the frozen screen it was asked on lasts. A call waits for
+/// its model to load and for the calls before it; one that waits for anything else for longer than
+/// `patience`, as for free memory, is given up, and so is one that takes too long. Given up, it is
+/// cancelled.
+fn answered<A>(mut call: Call<A>, patience: Duration) -> Result<A, String> {
+    let (turn, started) = (TURN.load(Ordering::Acquire), Instant::now());
+    let mut stuck = None;
+    loop {
+        call = match call.wait_within(Duration::from_millis(100)) {
+            Ok(answer) => return answer.map_err(|error| error.to_string()),
+            Err(call) => call,
+        };
+        while let Some(part) = call.parts().next_within(Duration::ZERO) {
+            let Part::Waiting(fact) = part else { continue };
+            stuck = match fact.reason {
+                Reason::Loading | Reason::Queue => None,
+                _ => Some((stuck.map_or_else(Instant::now, |(since, _)| since), fact)),
+            };
+        }
+        if TURN.load(Ordering::Acquire) != turn {
+            return Err("the frozen screen it was for is over".into());
+        }
+        if let Some((since, fact)) = &stuck
+            && since.elapsed() > patience
+        {
+            return Err(format!("the model isn't loaded: {:?} {}", fact.reason, Value::Object(fact.details.clone())));
+        }
+        if started.elapsed() > ANSWER {
+            return Err("the model didn't answer in time".into());
+        }
+    }
+}
+
+/// Whether the settings want masking to look for names and addresses, with the model.
+pub fn masks_names() -> bool {
+    lock(&WISH).wanted[Feature::Filter.place()]
 }
 
 /// The blocks of an answer as the tree takes them: frames in the window's pixels.
@@ -457,7 +503,7 @@ pub fn find(text: &str) -> Option<Result<Vec<Found>, String>> {
 
 fn find_private(models: &Models, text: &str) -> Result<Vec<Found>, String> {
     let find = FindPrivate::new(text).contract(Feature::Filter.contract());
-    let found = models.find_private(find).wait().map_err(|error| error.to_string())?;
+    let found = answered(models.find_private(find), PATIENCE)?;
     Ok(pieces(text, &found.found))
 }
 
@@ -920,6 +966,30 @@ mod tests {
         answer["found"] = json!([{"start": 0, "end": 21, "kind": "person"}]);
         request.answer(answer);
         assert_eq!(call.join().unwrap().unwrap(), [Found { range: 0..21, kind: Kind::Person }]);
+    }
+
+    /// A call that waits for what may never come, such as free memory, is given up and cancelled; one
+    /// whose model loads, or that waits for the calls before it, is waited for.
+    #[test]
+    fn a_call_isnt_waited_for_without_end() {
+        let fake = Fake::start();
+        let models = shot(&fake);
+        let call = thread::spawn(move || answered(models.find_private(FindPrivate::new("Иван").contract("shot.privacy/1")), Duration::from_millis(300)));
+        let request = fake.request("call");
+        request.part(json!({"waiting": {"reason": "no_memory", "need_mb": 860}}));
+        let problem = call.join().unwrap().unwrap_err();
+        assert!(problem.contains("NoMemory") && problem.contains("860"), "{problem}");
+        fake.notice("cancel");
+        let models = shot(&fake);
+        let call = thread::spawn(move || answered(models.find_private(FindPrivate::new("Иван").contract("shot.privacy/1")), Duration::from_millis(300)));
+        let request = fake.request("call");
+        request.part(json!({"waiting": {"reason": "no_memory", "need_mb": 860}}));
+        request.part(json!({"waiting": {"reason": "loading"}}));
+        thread::sleep(Duration::from_millis(700));
+        let mut answer = ran("openai-privacy-filter@7ffa9a0");
+        answer["found"] = json!([]);
+        request.answer(answer);
+        assert_eq!(call.join().unwrap().unwrap().found, []);
     }
 
     /// A folder of its own for a test, as ainitShot 0.2.11 left it.

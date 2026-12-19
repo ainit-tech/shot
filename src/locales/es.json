@@ -64,6 +64,7 @@
     "No text found": "No se encontró texto",
     "No private data found": "No se encontraron datos personales",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Los nombres y las direcciones no se buscan hasta que se descargue el modelo: {} %",
+    "Names and addresses weren't looked for: the model isn't loaded": "No se buscaron nombres ni direcciones: el modelo no está cargado",
     "Smart masking is ready": "La ocultación inteligente está lista",
     "Selection by blocks is ready": "La selección por bloques está lista",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter se ha descargado: ahora también se ocultan nombres y direcciones.",

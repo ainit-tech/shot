@@ -64,6 +64,7 @@
     "No text found": "Fant ingen tekst",
     "No private data found": "Fant ingen personopplysninger",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Det søkes ikke etter navn og adresser før modellen er lastet ned: {} %",
+    "Names and addresses weren't looked for: the model isn't loaded": "Det ble ikke lett etter navn og adresser: modellen er ikke lastet inn",
     "Smart masking is ready": "Smart maskering er klar",
     "Selection by blocks is ready": "Markering etter blokker er klar",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter er lastet ned: nå skjules også navn og adresser.",

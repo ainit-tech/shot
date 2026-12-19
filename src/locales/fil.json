@@ -64,6 +64,7 @@
     "No text found": "Walang nakitang text",
     "No private data found": "Walang nakitang personal na impormasyon",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Hindi pa hinahanap ang mga pangalan at address hanggang ma-download ang model: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "Hindi hinanap ang mga pangalan at address: hindi naka-load ang model",
     "Smart masking is ready": "Handa na ang matalinong pagtatago",
     "Selection by blocks is ready": "Handa na ang pagpili ayon sa block",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "Na-download na ang OpenAI Privacy Filter: itinatago na rin ang mga pangalan at address.",

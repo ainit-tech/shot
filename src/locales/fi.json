@@ -64,6 +64,7 @@
     "No text found": "Tekstiä ei löytynyt",
     "No private data found": "Henkilötietoja ei löytynyt",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Nimiä ja osoitteita ei etsitä, ennen kuin malli on ladattu: {} %",
+    "Names and addresses weren't looked for: the model isn't loaded": "Nimiä ja osoitteita ei etsitty: mallia ei ole ladattu muistiin",
     "Smart masking is ready": "Älykäs piilotus on valmis",
     "Selection by blocks is ready": "Valinta lohkoittain on valmis",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter on ladattu: nyt myös nimet ja osoitteet piilotetaan.",

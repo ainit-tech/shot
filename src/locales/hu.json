@@ -64,6 +64,7 @@
     "No text found": "Nem található szöveg",
     "No private data found": "Nem található személyes adat",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Nevek és címek keresése csak a modell letöltése után: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "A neveket és címeket nem kereste: a modell nincs betöltve",
     "Smart masking is ready": "Kész az intelligens eltakarás",
     "Selection by blocks is ready": "Kész a blokkonkénti kijelölés",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "Az OpenAI Privacy Filter letöltődött: az eltakarás mostantól neveket és címeket is talál.",

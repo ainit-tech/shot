@@ -64,6 +64,7 @@
     "No text found": "Nuk u gjet tekst",
     "No private data found": "Nuk u gjetën të dhëna personale",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Emrat dhe adresat nuk kërkohen derisa të shkarkohet modeli: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "Emrat dhe adresat nuk u kërkuan: modeli nuk është ngarkuar",
     "Smart masking is ready": "Fshehja inteligjente është gati",
     "Selection by blocks is ready": "Përzgjedhja sipas blloqeve është gati",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter u shkarkua: tani fshihen edhe emrat dhe adresat.",

@@ -64,6 +64,7 @@
     "No text found": "Hakuna maandishi yaliyopatikana",
     "No private data found": "Hakuna taarifa binafsi zilizopatikana",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Majina na anwani hayatafutwi hadi modeli ipakuliwe: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "Majina na anwani hayakutafutwa: modeli haijapakiwa",
     "Smart masking is ready": "Ufichaji mahiri uko tayari",
     "Selection by blocks is ready": "Kuchagua kwa vizuizi kuko tayari",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter imepakuliwa: sasa majina na anwani pia hufichwa.",

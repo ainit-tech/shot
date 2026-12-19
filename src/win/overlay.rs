@@ -112,7 +112,7 @@ type Answer = Result<Way, String>;
 /// The text read in the screenshot, or what went wrong.
 type Read = Result<String, String>;
 /// What covers the private data of the screenshot, on the screen, or what went wrong.
-type Masked = Result<Vec<Rect>, String>;
+type Masked = Result<(Vec<Rect>, bool), String>;
 
 thread_local! {
     static OVERLAY: RefCell<Option<Overlay>> = const { RefCell::new(None) };
@@ -1071,7 +1071,7 @@ impl Overlay {
                     }
                 }
                 let covers = masking.covers.into_iter();
-                covers.map(|rect| rect.offset(selection.left, selection.top).intersect(selection)).collect()
+                (covers.map(|rect| rect.offset(selection.left, selection.top).intersect(selection)).collect(), masking.names)
             });
             let masked = Box::into_raw(Box::new(masked));
             if unsafe { PostMessageW(target as HWND, WM_MASKED, 0, masked as isize) } == 0 {
@@ -1089,18 +1089,23 @@ impl Overlay {
             return;
         }
         session.reading = None;
-        // While the model is downloaded, only the rules have looked: the note says so.
-        let coming = models::coming().map(|coming| {
-            tr("Names and addresses aren't looked for until the model is downloaded: {}%").replace("{}", &percent(coming))
-        });
         match masked {
-            Ok(covers) if !covers.is_empty() => {
-                session.cover(window, &covers);
-                if let Some(coming) = coming {
-                    session.set_note(window, Button::Mask, coming);
+            Ok((covers, names)) => {
+                // Where the settings want the model and it hasn't looked, only the rules have: the note
+                // says so, so that nobody counts on names and addresses being covered.
+                let unsought = (!names && models::masks_names()).then(|| match models::coming() {
+                    Some(coming) => tr("Names and addresses aren't looked for until the model is downloaded: {}%")
+                        .replace("{}", &percent(coming)),
+                    None => tr("Names and addresses weren't looked for: the model isn't loaded").to_string(),
+                });
+                let nothing = covers.is_empty().then(|| tr("No private data found").to_string());
+                if !covers.is_empty() {
+                    session.cover(window, &covers);
+                }
+                if let Some(note) = unsought.or(nothing) {
+                    session.set_note(window, Button::Mask, note);
                 }
             }
-            Ok(_) => session.set_note(window, Button::Mask, coming.unwrap_or_else(|| tr("No private data found").into())),
             Err(problem) => session.set_note(window, Button::Mask, problem),
         }
     }

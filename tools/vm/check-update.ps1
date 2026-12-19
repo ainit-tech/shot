@@ -25,6 +25,13 @@ public static class Program {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
 }
 '@
+# Runs an installer and waits for it alone, not for the programs it starts, as Start-Process -Wait would.
+function Install([string] $Setup, [string] $More = '') {
+    $process = Start-Process $Setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART $More" -PassThru
+    $null = $process.Handle
+    $process.WaitForExit()
+    $process.ExitCode
+}
 $failed = 0
 function Say([string] $What, [bool] $Right) {
     if (-not $Right) { $script:failed++ }
@@ -37,8 +44,8 @@ $records = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 if (Get-Process ainitShot, models -ErrorAction SilentlyContinue) { 'ainitShot or ainit Models runs already: clean the machine first'; return }
 
 # 0.2.11 as a person has it.
-$done = Start-Process C:\shot\setup-0.2.11.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
-Say "0.2.11 is installed ($($done.ExitCode))" ($done.ExitCode -eq 0)
+$code = Install C:\shot\setup-0.2.11.exe
+Say "0.2.11 is installed ($code)" ($code -eq 0)
 New-Item -ItemType Directory -Force (Split-Path $old), "$env:APPDATA\ainitShot" | Out-Null
 $on = if ($Case -eq 'off') { 'false' } else { 'true' }
 Set-Content -Encoding utf8 "$env:APPDATA\ainitShot\settings.toml" @"
@@ -66,8 +73,8 @@ if ($Case -eq 'offline') { "network: $([bool](Test-Connection 1.1.1.1 -Count 1 -
 $got = (Get-NetAdapterStatistics | Measure-Object ReceivedBytes -Sum).Sum
 $clock = [Diagnostics.Stopwatch]::StartNew()
 # As an installed version runs the installer of the next one.
-$done = Start-Process C:\shot\setup-new.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE' -PassThru -Wait
-Say "the new version is installed over it in $([int]$clock.Elapsed.TotalSeconds) s ($($done.ExitCode))" ($done.ExitCode -eq 0)
+$code = Install C:\shot\setup-new.exe '/UPDATE'
+Say "the new version is installed over it in $([int]$clock.Elapsed.TotalSeconds) s ($code)" ($code -eq 0)
 $record = Get-ItemProperty "$records\ainit-models_is1" -ErrorAction SilentlyContinue
 Say "ainit Models $($record.DisplayVersion) is installed" ([bool]$record)
 $listed = Get-ItemProperty 'HKCU:\Software\ainit\models\Programs\ainitShot' -ErrorAction SilentlyContinue
@@ -89,7 +96,8 @@ if ($Case -eq 'off') {
     Say 'no download began' (-not ($lines -match ' downloads from '))
 } else {
     Say 'the old folder is gone' (-not (Test-Path $old))
-    $from = @($lines -match ' downloads from ')
+    # 0.2.11 had no licences of the engines: ainit Models gets them, some kilobytes.
+    $from = @($lines -match ' downloads from ' -notmatch '/(LICENSE|ThirdPartyNotices\.txt) downloads from ')
     $right = if ($Case -eq 'whole') { $from.Count -eq 0 } else { $from.Count -ge 1 -and -not ($from -notmatch 'model_q4.onnx_data') }
     Say "downloaded anew: $(if ($from) { ($from -replace '.* (\S+) downloads from .*', '$1' | Select-Object -Unique) -join ', ' } else { 'nothing' })" $right
     Say "in the store: $([int]($store / 1MB)) MB" ($store -gt 950MB)

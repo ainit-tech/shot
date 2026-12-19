@@ -64,6 +64,7 @@
     "No text found": "Nenašiel sa žiadny text",
     "No private data found": "Nenašli sa žiadne osobné údaje",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Mená a adresy sa hľadajú až po stiahnutí modelu: {} %",
+    "Names and addresses weren't looked for: the model isn't loaded": "Mená a adresy sa nehľadali: model nie je načítaný",
     "Smart masking is ready": "Inteligentné skrývanie je pripravené",
     "Selection by blocks is ready": "Výber po blokoch je pripravený",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter je stiahnutý: teraz sa skrývajú aj mená a adresy.",

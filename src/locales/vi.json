@@ -64,6 +64,7 @@
     "No text found": "Không tìm thấy văn bản",
     "No private data found": "Không tìm thấy thông tin cá nhân",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Chưa tìm tên và địa chỉ cho đến khi tải xong mô hình: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "Không tìm tên và địa chỉ: mô hình chưa được nạp",
     "Smart masking is ready": "Tính năng che thông minh đã sẵn sàng",
     "Selection by blocks is ready": "Tính năng chọn theo khối đã sẵn sàng",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "Đã tải xuống OpenAI Privacy Filter: giờ tên và địa chỉ cũng được che.",

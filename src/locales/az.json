@@ -64,6 +64,7 @@
     "No text found": "Mətn tapılmadı",
     "No private data found": "Şəxsi məlumat tapılmadı",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Model endirilənə qədər adlar və ünvanlar axtarılmır: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "Adlar və ünvanlar axtarılmadı: model yüklənməyib",
     "Smart masking is ready": "Ağıllı gizlətmə hazırdır",
     "Selection by blocks is ready": "Bloklarla seçim hazırdır",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter endirildi: indi adlar və ünvanlar da gizlədilir.",

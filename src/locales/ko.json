@@ -64,6 +64,7 @@
     "No text found": "텍스트를 찾지 못했습니다",
     "No private data found": "개인 정보를 찾지 못했습니다",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "모델을 다운로드할 때까지 이름과 주소는 찾지 않습니다: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "이름과 주소를 찾지 않았습니다. 모델이 로드되지 않았습니다",
     "Smart masking is ready": "스마트 가리기 준비 완료",
     "Selection by blocks is ready": "블록 단위 선택 준비 완료",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter를 다운로드했습니다. 이제 이름과 주소도 가립니다.",

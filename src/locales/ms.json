@@ -64,6 +64,7 @@
     "No text found": "Tiada teks dijumpai",
     "No private data found": "Tiada maklumat peribadi dijumpai",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Nama dan alamat tidak dicari sehingga model dimuat turun: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "Nama dan alamat tidak dicari: model tidak dimuatkan",
     "Smart masking is ready": "Penyembunyian pintar sudah sedia",
     "Selection by blocks is ready": "Pemilihan mengikut blok sudah sedia",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter telah dimuat turun: kini nama dan alamat turut disembunyikan.",

@@ -64,6 +64,7 @@
     "No text found": "Nu s-a găsit text",
     "No private data found": "Nu s-au găsit date personale",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Numele și adresele nu sunt căutate până nu se descarcă modelul: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "Numele și adresele nu au fost căutate: modelul nu este încărcat",
     "Smart masking is ready": "Ascunderea inteligentă este gata",
     "Selection by blocks is ready": "Selectarea pe blocuri este gata",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter a fost descărcat: acum sunt ascunse și numele și adresele.",

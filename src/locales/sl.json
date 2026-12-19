@@ -64,6 +64,7 @@
     "No text found": "Besedilo ni bilo najdeno",
     "No private data found": "Osebni podatki niso bili najdeni",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Imena in naslovi se iščejo šele, ko je model prenesen: {} %",
+    "Names and addresses weren't looked for: the model isn't loaded": "Imena in naslovi niso bili iskani: model ni naložen",
     "Smart masking is ready": "Pametno skrivanje je pripravljeno",
     "Selection by blocks is ready": "Izbiranje po blokih je pripravljeno",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter je prenesen: zdaj se skrivajo tudi imena in naslovi.",

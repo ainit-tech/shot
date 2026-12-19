@@ -64,6 +64,7 @@
     "No text found": "Matn topilmadi",
     "No private data found": "Shaxsiy maʼlumotlar topilmadi",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Model yuklab olinmaguncha ismlar va manzillar qidirilmaydi: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "Ism va manzillar qidirilmadi: model yuklanmagan",
     "Smart masking is ready": "Aqlli yashirish tayyor",
     "Selection by blocks is ready": "Bloklar boʻyicha tanlash tayyor",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter yuklab olindi: endi ismlar va manzillar ham yashiriladi.",

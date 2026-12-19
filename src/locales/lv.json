@@ -64,6 +64,7 @@
     "No text found": "Teksts nav atrasts",
     "No private data found": "Personas dati nav atrasti",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "Vārdi un adreses netiek meklēti, kamēr nav lejupielādēts modelis: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "Vārdi un adreses netika meklēti: modelis nav ielādēts",
     "Smart masking is ready": "Viedā slēpšana ir gatava",
     "Selection by blocks is ready": "Atlase pa blokiem ir gatava",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter ir lejupielādēts: tagad tiek paslēpti arī vārdi un adreses.",

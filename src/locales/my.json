@@ -64,6 +64,7 @@
     "No text found": "စာသား မတွေ့ပါ",
     "No private data found": "ကိုယ်ရေးအချက်အလက် မတွေ့ပါ",
     "Names and addresses aren't looked for until the model is downloaded: {}%": "မော်ဒယ် ဒေါင်းလုဒ် မပြီးမချင်း အမည်နှင့် လိပ်စာများကို မရှာပါ: {}%",
+    "Names and addresses weren't looked for: the model isn't loaded": "အမည်များနှင့် လိပ်စာများကို မရှာခဲ့ပါ- မော်ဒယ်ကို ဖွင့်တင်မထားပါ",
     "Smart masking is ready": "စမတ် ဖုံးကွယ်ခြင်း အသင့်ဖြစ်ပါပြီ",
     "Selection by blocks is ready": "ဘလော့အလိုက် ရွေးချယ်ခြင်း အသင့်ဖြစ်ပါပြီ",
     "OpenAI Privacy Filter is downloaded: masking finds names and addresses too.": "OpenAI Privacy Filter ကို ဒေါင်းလုဒ်လုပ်ပြီးပါပြီ: ယခု အမည်နှင့် လိပ်စာများကိုလည်း ဖုံးကွယ်ပါသည်။",

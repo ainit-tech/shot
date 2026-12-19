@@ -13,10 +13,12 @@ use crate::image::Image;
 use crate::mask::Found;
 use crate::mask::{self, Page};
 
-/// What masking did: the rectangles that cover the private data, in pixels of the picture, and
-/// what was read and found, for the console and for looking into it.
+/// What masking did: the rectangles that cover the private data, in pixels of the picture, whether
+/// the model looked for names and addresses, and what was read and found, for the console and for
+/// looking into it.
 pub struct Masking {
     pub covers: Vec<Rect>,
+    pub names: bool,
     pub report: String,
 }
 
@@ -26,6 +28,7 @@ pub fn mask(picture: &Image) -> Result<Masking, String> {
     let readings = ocr::read_words(picture)?;
     let mut covers = Vec::new();
     let mut report = String::new();
+    let mut names = true;
     for (number, lines) in readings.iter().enumerate() {
         let page = Page::new(lines);
         let _ = writeln!(report, "Reading {}:\n{}", number + 1, page.text);
@@ -43,16 +46,18 @@ pub fn mask(picture: &Image) -> Result<Masking, String> {
                 found.extend(more);
             }
             Some(Err(problem)) => {
-                let _ = writeln!(report, "  the model failed: {problem}");
+                names = false;
+                let _ = writeln!(report, "  the model didn't look: {problem}");
             }
             None => {
-                let _ = writeln!(report, "  the model isn't downloaded");
+                names = false;
+                let _ = writeln!(report, "  the model isn't there");
             }
         }
         covers.extend(page.cover(&found));
     }
     let covers = mask::joined(covers).into_iter().map(|(rect, _)| rect).collect();
-    Ok(Masking { covers, report })
+    Ok(Masking { covers, names, report })
 }
 
 /// Saves into `folder`, under `name`, the picture, the picture with its covers drawn through,
