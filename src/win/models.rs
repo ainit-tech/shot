@@ -149,9 +149,7 @@ struct Wish {
 
 static WISH: Mutex<Wish> = Mutex::new(Wish { wanted: [false; 2], kept: [false; 2], frozen: false, named: false });
 static MODELS: OnceLock<Models> = OnceLock::new();
-/// The turn of the frozen screen: each time it begins or ends, it is another one. What was asked of a
-/// model for a turn that is over is needed no more.
-static TURN: AtomicU64 = AtomicU64::new(0);
+static SCREENS: Screens = Screens(AtomicU64::new(0));
 static WINDOW: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 /// The holds of the models, each with the urgency it was made with.
 static HOLDS: Mutex<[Option<(Holding, Urgency)>; 2]> = Mutex::new([None, None]);
@@ -238,9 +236,26 @@ fn wish(settings: &Settings) {
     wish.kept = [settings.keep_privacy_filter_loaded, settings.keep_blocks_model_loaded];
 }
 
+/// How many frozen screens are over. What was asked of a model for one is needed no more once it is.
+struct Screens(AtomicU64);
+
+impl Screens {
+    /// The screen froze, or went back. The window under the mouse is asked about before the screen is
+    /// shown frozen, so only the end of it parts one screen from the next.
+    fn turn(&self, frozen: bool) {
+        if !frozen {
+            self.0.fetch_add(1, Ordering::AcqRel);
+        }
+    }
+
+    fn over(&self) -> u64 {
+        self.0.load(Ordering::Acquire)
+    }
+}
+
 /// The screen is frozen, or no longer: a model not kept loaded all the time is held meanwhile.
 pub fn frozen(frozen: bool) {
-    TURN.fetch_add(1, Ordering::AcqRel);
+    SCREENS.turn(frozen);
     lock(&WISH).frozen = frozen;
     if let Some(models) = MODELS.get() {
         hold(models);
@@ -438,7 +453,7 @@ pub fn blocks(picture: Image, scale: f32) -> Option<Result<Tree, String>> {
 
 fn find_blocks(models: &Models, picture: Image, scale: f32) -> Result<Tree, String> {
     let find = FindBlocks::new(picture.width, picture.height, f64::from(scale), picture.pixels).contract(Feature::Blocks.contract());
-    let found = answered(models.find_blocks(find), PATIENCE)?;
+    let found = answered(models.find_blocks(find), PATIENCE, &SCREENS)?;
     Ok(Tree::from_given(&given(&found.blocks)))
 }
 
@@ -446,8 +461,8 @@ fn find_blocks(models: &Models, picture: Image, scale: f32) -> Result<Tree, Stri
 /// its model to load and for the calls before it; one that waits for anything else for longer than
 /// `patience`, as for free memory, is given up, and so is one that takes too long. Given up, it is
 /// cancelled.
-fn answered<A>(mut call: Call<A>, patience: Duration) -> Result<A, String> {
-    let (turn, started) = (TURN.load(Ordering::Acquire), Instant::now());
+fn answered<A>(mut call: Call<A>, patience: Duration, screens: &Screens) -> Result<A, String> {
+    let (over, started) = (screens.over(), Instant::now());
     let mut stuck = None;
     loop {
         call = match call.wait_within(Duration::from_millis(100)) {
@@ -461,7 +476,7 @@ fn answered<A>(mut call: Call<A>, patience: Duration) -> Result<A, String> {
                 _ => Some((stuck.map_or_else(Instant::now, |(since, _)| since), fact)),
             };
         }
-        if TURN.load(Ordering::Acquire) != turn {
+        if screens.over() != over {
             return Err("the frozen screen it was for is over".into());
         }
         if let Some((since, fact)) = &stuck
@@ -503,7 +518,7 @@ pub fn find(text: &str) -> Option<Result<Vec<Found>, String>> {
 
 fn find_private(models: &Models, text: &str) -> Result<Vec<Found>, String> {
     let find = FindPrivate::new(text).contract(Feature::Filter.contract());
-    let found = answered(models.find_private(find), PATIENCE)?;
+    let found = answered(models.find_private(find), PATIENCE, &SCREENS)?;
     Ok(pieces(text, &found.found))
 }
 
@@ -968,20 +983,42 @@ mod tests {
         assert_eq!(call.join().unwrap().unwrap(), [Found { range: 0..21, kind: Kind::Person }]);
     }
 
+    fn private(models: &Models) -> Call<ainit_models_client::tasks::FoundPrivate> {
+        models.find_private(FindPrivate::new("Иван").contract("shot.privacy/1"))
+    }
+
+    /// What was asked for a screen as it froze goes on while it is frozen, and is cancelled once the
+    /// screen is over.
+    #[test]
+    fn a_call_ends_with_its_screen() {
+        let fake = Fake::start();
+        let models = shot(&fake);
+        let screens = std::sync::Arc::new(Screens(AtomicU64::new(0)));
+        let here = screens.clone();
+        let call = thread::spawn(move || answered(private(&models), PATIENCE, &here));
+        let _request = fake.request("call");
+        screens.turn(true);
+        fake.nothing_within(Duration::from_millis(400));
+        assert!(!call.is_finished());
+        screens.turn(false);
+        assert!(call.join().unwrap().is_err());
+        fake.notice("cancel");
+    }
+
     /// A call that waits for what may never come, such as free memory, is given up and cancelled; one
     /// whose model loads, or that waits for the calls before it, is waited for.
     #[test]
     fn a_call_isnt_waited_for_without_end() {
         let fake = Fake::start();
         let models = shot(&fake);
-        let call = thread::spawn(move || answered(models.find_private(FindPrivate::new("Иван").contract("shot.privacy/1")), Duration::from_millis(300)));
+        let call = thread::spawn(move || answered(private(&models), Duration::from_millis(300), &Screens(AtomicU64::new(0))));
         let request = fake.request("call");
         request.part(json!({"waiting": {"reason": "no_memory", "need_mb": 860}}));
         let problem = call.join().unwrap().unwrap_err();
         assert!(problem.contains("NoMemory") && problem.contains("860"), "{problem}");
         fake.notice("cancel");
         let models = shot(&fake);
-        let call = thread::spawn(move || answered(models.find_private(FindPrivate::new("Иван").contract("shot.privacy/1")), Duration::from_millis(300)));
+        let call = thread::spawn(move || answered(private(&models), Duration::from_millis(300), &Screens(AtomicU64::new(0))));
         let request = fake.request("call");
         request.part(json!({"waiting": {"reason": "no_memory", "need_mb": 860}}));
         request.part(json!({"waiting": {"reason": "loading"}}));

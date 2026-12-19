@@ -10,12 +10,13 @@
 #   whole    both models on and downloaded: everything goes over, nothing is downloaded (П1)
 #   begun    the filter's download broke off: only the rest of it comes (П2)
 #   offline  the same without a network: the machine's adapter is off for the while (П3)
+#   online   goes on after offline, once the network is back: only the rest comes, by itself (П3)
 #   off      both models off: ainit Models is installed, and nothing is wanted or downloaded (П4)
 #
 # It installs 0.2.11, gives it the models and the settings, runs the trial installer as an installed
 # version does, and says what became of the files, the settings, the list of programs and the store.
 # The new program and ainit Models stay installed; tools\vm\clean.ps1 removes them.
-param([ValidateSet('whole', 'begun', 'offline', 'off')] [string] $Case = 'whole')
+param([ValidateSet('whole', 'begun', 'offline', 'online', 'off')] [string] $Case = 'whole', [long] $Missing = 100MB)
 $ErrorActionPreference = 'Continue'
 Add-Type @'
 using System;
@@ -41,6 +42,24 @@ $program = "$env:LOCALAPPDATA\Programs\ainitShot"
 $old = "$env:LOCALAPPDATA\ainitShot\models"
 $models = "$env:LOCALAPPDATA\ainit\models"
 $records = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+$log = "$models\logs\models.log"
+$weights = 'model_q4.onnx_data'
+function Received { (Get-NetAdapterStatistics | Measure-Object ReceivedBytes -Sum).Sum }
+
+if ($Case -eq 'online') {
+    # The network came back by hand on the host a moment ago: nothing here is asked to go on.
+    $got, $clock = (Received), [Diagnostics.Stopwatch]::StartNew()
+    while ($clock.Elapsed.TotalSeconds -lt 900 -and -not ((Get-Content $log) -match 'privacy-filter\S* is ready on the ')) { Start-Sleep -Seconds 1 }
+    $came = (Received) - $got
+    "after $([int]$clock.Elapsed.TotalSeconds) s:"
+    Say 'the filter is loaded' ([bool]((Get-Content $log) -match 'privacy-filter\S* is ready on the '))
+    # Some megabytes more are Windows' own.
+    Say "only the rest of it came: $([int]($came / 1MB)) MB for $([int]($Missing / 1MB)) missing" ($came -lt $Missing + 60MB)
+    (Get-Content $log) -match [regex]::Escape($weights) | Select-Object -Last 4
+    Save-Screen 'update-online'
+    "$failed failed"
+    return
+}
 if (Get-Process ainitShot, models -ErrorAction SilentlyContinue) { 'ainitShot or ainit Models runs already: clean the machine first'; return }
 
 # 0.2.11 as a person has it.
@@ -58,11 +77,11 @@ blocks_on_graphics_card = true
 if ($Case -ne 'off') {
     Copy-Item -Recurse C:\shot\old\models $old
     if ($Case -in 'begun', 'offline') {
-        # The network broke off a little before the end of the filter's weights.
-        $whole = "$old\privacy-filter\model_q4.onnx_data"
-        Rename-Item $whole 'model_q4.onnx_data.part'
+        # The network broke off in the middle of the filter's weights.
+        $whole = "$old\privacy-filter\$weights"
+        Rename-Item $whole "$weights.part"
         $file = [IO.File]::Open("$whole.part", 'Open', 'Write')
-        $file.SetLength($file.Length - 300000)
+        $file.SetLength($file.Length - $Missing)
         $file.Dispose()
     }
 }
@@ -70,7 +89,7 @@ if ($Case -ne 'off') {
 # only an administrator turn an adapter off in here.
 if ($Case -eq 'offline') { "network: $([bool](Test-Connection 1.1.1.1 -Count 1 -Quiet))" }
 
-$got = (Get-NetAdapterStatistics | Measure-Object ReceivedBytes -Sum).Sum
+$got = Received
 $clock = [Diagnostics.Stopwatch]::StartNew()
 # As an installed version runs the installer of the next one.
 $code = Install C:\shot\setup-new.exe '/UPDATE'
@@ -81,7 +100,6 @@ $listed = Get-ItemProperty 'HKCU:\Software\ainit\models\Programs\ainitShot' -Err
 Say "ainitShot is in its list: $($listed.Name), $($listed.Uninstall)" ($listed.Uninstall -eq 'ainitShot_is1')
 Say 'the new ainitShot runs' ([bool](Get-Process ainitShot -ErrorAction SilentlyContinue))
 
-$log = "$models\logs\models.log"
 $loaded = if ($Case -eq 'off') { 0 } elseif ($Case -eq 'offline') { 1 } else { 2 }
 while ($clock.Elapsed.TotalSeconds -lt 420) {
     Start-Sleep -Milliseconds 500
@@ -98,12 +116,12 @@ if ($Case -eq 'off') {
     Say 'the old folder is gone' (-not (Test-Path $old))
     # 0.2.11 had no licences of the engines: ainit Models gets them, some kilobytes.
     $from = @($lines -match ' downloads from ' -notmatch '/(LICENSE|ThirdPartyNotices\.txt) downloads from ')
-    $right = if ($Case -eq 'whole') { $from.Count -eq 0 } else { $from.Count -ge 1 -and -not ($from -notmatch 'model_q4.onnx_data') }
+    $right = if ($Case -eq 'whole') { $from.Count -eq 0 } elseif ($Case -eq 'offline') { -not ($from -notmatch $weights) } else { $from.Count -ge 1 -and -not ($from -notmatch $weights) }
     Say "downloaded anew: $(if ($from) { ($from -replace '.* (\S+) downloads from .*', '$1' | Select-Object -Unique) -join ', ' } else { 'nothing' })" $right
-    Say "in the store: $([int]($store / 1MB)) MB" ($store -gt 950MB)
+    Say "in the store: $([int]($store / 1MB)) MB" ($store -gt 900MB)
     Say "loaded: $((@($lines -match ' is ready on the ') -replace '^\S+ \S+ ', '') -join '; ')" (@($lines -match ' is ready on the ').Count -ge $loaded)
 }
-"received over the network meanwhile: $([math]::Round(((Get-NetAdapterStatistics | Measure-Object ReceivedBytes -Sum).Sum - $got) / 1MB, 1)) MB"
+"received over the network meanwhile: $([math]::Round(((Received) - $got) / 1MB, 1)) MB"
 $settings = Get-Content "$env:APPDATA\ainitShot\settings.toml"
 Say 'the devices left the settings file' ($Case -eq 'off' -or -not ($settings -match 'on_graphics_card'))
 Save-Screen "update-$Case"
