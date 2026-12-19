@@ -12,5 +12,5 @@ ap90 = 0.63          # exact frames: AP at IoU 0.9, no less
 under_mouse = 0.71   # the same block under the mouse: the share of points, no less
 
 [files]
-source = "shot-areas/data/check"   # from F:\sprojects\ainit: snapshots of others' sites and programs, not to be published
+source = "shot-areas/data/check"   # from the folder that holds our repositories: snapshots of others' sites and programs, not to be published
 in_git = false
