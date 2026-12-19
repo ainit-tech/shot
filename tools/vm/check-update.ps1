@@ -14,7 +14,9 @@
 #   off      both models off: ainit Models is installed, and nothing is wanted or downloaded (П4)
 #
 # It installs 0.2.11, gives it the models and the settings, runs the trial installer as an installed
-# version does, and says what became of the files, the settings, the list of programs and the store.
+# version does, and says what became of the files, the settings, the list of programs and the store,
+# and whether the program it has started calls the models: a frozen screen asks for the blocks of the
+# window under the mouse.
 # The new program and ainit Models stay installed; tools\vm\clean.ps1 removes them.
 param([ValidateSet('whole', 'begun', 'offline', 'online', 'off')] [string] $Case = 'whole', [long] $Missing = 100MB)
 $ErrorActionPreference = 'Continue'
@@ -24,8 +26,25 @@ using System.Runtime.InteropServices;
 public static class Program {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 }
 '@
+[void][Program]::SetProcessDPIAware()
+# Freezes the screen over a window of Explorer and says how much processor time the model of blocks took for it.
+function Blocks {
+    $worker = { Get-CimInstance Win32_Process -Filter "Name='models.exe'" | Where-Object CommandLine -match '--worker find_blocks' | ForEach-Object { (Get-Process -Id $_.ProcessId).CPU } }
+    Start-Process explorer.exe C:\Windows
+    Start-Sleep -Seconds 5
+    $window = [Program]::FindWindow('CabinetWClass', [NullString]::Value)
+    $before = & $worker
+    Move-Pointer 700 450
+    [void][Program]::PostMessage([Program]::FindWindow('ainitShot.main', [NullString]::Value), 0x8001, [IntPtr]1, [IntPtr]0x0202)
+    Start-Sleep -Seconds 12
+    Save-Screen "update-$Case-blocks"
+    Press-Keys 0x1B; Start-Sleep -Milliseconds 500
+    [void][Program]::PostMessage($window, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+    [math]::Round((& $worker) - $before, 1)
+}
 # Runs an installer and waits for it alone, not for the programs it starts, as Start-Process -Wait would.
 function Install([string] $Setup, [string] $More = '') {
     $process = Start-Process $Setup "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART $More" -PassThru
@@ -122,6 +141,7 @@ if ($Case -eq 'off') {
     Say "loaded: $((@($lines -match ' is ready on the ') -replace '^\S+ \S+ ', '') -join '; ')" (@($lines -match ' is ready on the ').Count -ge $loaded)
 }
 "received over the network meanwhile: $([math]::Round(((Received) - $got) / 1MB, 1)) MB"
+if ($loaded) { $took = Blocks; Say "the model of blocks is called: $took s of the processor" ($took -gt 0.5) }
 $settings = Get-Content "$env:APPDATA\ainitShot\settings.toml"
 Say 'the devices left the settings file' ($Case -eq 'off' -or -not ($settings -match 'on_graphics_card'))
 Save-Screen "update-$Case"
