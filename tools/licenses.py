@@ -18,6 +18,8 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "src" / "win" / "licenses.json"
 REGISTRY = pathlib.Path.home() / ".cargo" / "registry" / "src"
+# Where a crate that vendor/ keeps a copy of is open to everyone: this repository.
+SOURCE = "https://github.com/ainit-tech/shot"
 LICENSE_FILE = re.compile(r"^(licen[cs]e|copying|notice|unlicense)([-_. ].*)?$", re.IGNORECASE)
 
 # Components whose sources come without a license file: the license of their repository.
@@ -95,6 +97,8 @@ def components():
         name, version = package.split(" ")[:2]
         if name == "ainitshot":
             continue
+        if (ROOT / "vendor" / name).is_dir():
+            url = f"{SOURCE}/tree/main/vendor/{name}"
         seen[(name, version.lstrip("v"))] = (license.replace(" (*)", "").strip(), url.replace(" (*)", "").strip())
     return [(name, version, license, url) for (name, version), (license, url) in sorted(seen.items())]
 

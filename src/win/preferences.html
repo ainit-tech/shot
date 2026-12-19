@@ -740,7 +740,7 @@ input[type="range"]:hover::-webkit-slider-thumb { background: radial-gradient(ci
     </div>
     <div class="rows group hidden" id="models-general">
       <div class="row item" data-k="kModels">
-        <div><div class="label find" id="models-program"></div><div class="desc"><span id="models-update"></span> · <button class="link" id="models-source"><span data-t="sourceCode"></span><svg class="glyph"><use href="#i-open"/></svg></button></div></div>
+        <div><div class="label find" id="models-program"></div><div class="desc"><span id="models-update"></span></div></div>
         <div class="control"><button class="btn" id="models-update-button"></button></div>
       </div>
       <div class="row item" id="models-disk" data-k="kModels">
@@ -1675,7 +1675,6 @@ $("#models-update-button").addEventListener("click", () => {
   const update = (state.models && state.models.update) || {};
   send({ type: ["available", "ready"].includes(update.state) ? "updateModels" : "checkModels" });
 });
-$("#models-source").addEventListener("click", () => send({ type: "modelsSource" }));
 $("#models-move").addEventListener("click", () => send({ type: "moveModels", folder: (state.models && state.models.store && state.models.store.path) || "" }));
 
 /** A number in the language of the page. */

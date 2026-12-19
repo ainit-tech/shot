@@ -13,8 +13,6 @@ pub const SUPPORT: &str = "/support";
 /// The program's source code: its mirror on GitHub, which people know and can open anywhere. The
 /// repository itself lives on SourceCraft.
 pub const SOURCE: &str = "https://github.com/ainit-tech/shot";
-/// The source code of ainit Models, in which the models of the program run.
-pub const MODELS_SOURCE: &str = "https://sourcecraft.dev/ainit-tech/models";
 
 /// A page of the site in a language of the program: in that language where the site speaks it,
 /// in English otherwise. `path` starts with a slash; the overview is "/".

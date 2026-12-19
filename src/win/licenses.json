@@ -22,7 +22,7 @@
    "name": "ainit-models-client",
    "version": "0.1.0",
    "license": "MIT",
-   "url": "https://sourcecraft.dev/ainit-tech/models",
+   "url": "https://github.com/ainit-tech/shot/tree/main/vendor/ainit-models-client",
    "texts": [
     2
    ]

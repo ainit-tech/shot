@@ -324,11 +324,6 @@ fn heard(message: &str) {
         "installModels" => models::install(),
         "checkModels" => models::update_program(false),
         "updateModels" => models::update_program(true),
-        "modelsSource" => {
-            if let Err(problem) = shell::open(site::MODELS_SOURCE) {
-                app::notify(tr("The site didn't open"), &problem);
-            }
-        }
         "openFolder" => app::open_folder(&folder(message["folder"].as_str())),
         "openFile" => {
             if let Err(problem) = shell::open_text(&app::settings_path()) {
@@ -937,13 +932,13 @@ mod tests {
             evaluate("{ const s = document.querySelector('#search'); s.value = 'карточка'; s.dispatchEvent(new Event('input')); }");
             seen.push(evaluate(&format!("{} + ' ' + document.querySelector('nav [data-section=models] .count').textContent", shown("blocks-model"))));
             evaluate("{ const s = document.querySelector('#search'); s.value = ''; s.dispatchEvent(new Event('input')); }");
-            // ainit Models itself: its version and updates, where the models lie, and its source.
+            // ainit Models itself: its version and updates, and where the models lie.
             seen.push(evaluate(&format!("[{}, {}, {}, {}].join(' | ')", text_of("models-program"), text_of("models-update"), text_of("models-update-button"), text_of("models-store"))));
             evaluate("told.length = 0");
             click("models-update-button");
             heard(json!({ "update": { "state": "available", "version": "0.1.1" } }));
             seen.push(evaluate(&format!("{} + ' | ' + {}", text_of("models-update"), text_of("models-update-button"))));
-            for button in ["models-update-button", "models-source", "models-move"] {
+            for button in ["models-update-button", "models-move"] {
                 click(button);
             }
             seen.push(told("m.type + (m.folder ? ':' + m.folder : '')"));
@@ -1074,7 +1069,7 @@ mod tests {
                 "\"true 1\"",
                 "\"Модели ainit 0.1.0 | Установлена последняя версия | Проверить обновления | Модели лежат в D:\\\\ainit-models: 1,1 ГБ, на его диске свободно 81,0 ГБ.\"",
                 "\"Доступна версия 0.1.1 | Обновить до 0.1.1\"",
-                r#""[\"checkModels\",\"updateModels\",\"modelsSource\",\"moveModels:D:\\\\ainit-models\"]""#,
+                r#""[\"checkModels\",\"updateModels\",\"moveModels:D:\\\\ainit-models\"]""#,
                 "\"Модели переносятся в E:\\\\ainit-models · 45% |  | true\"",
                 "\"Модели лежат в D:\\\\ainit-models: 1,1 ГБ, на его диске свободно 81,0 ГБ. | Модели не перенесены: на диске E не хватает 0,3 ГБ. | false\"",
                 "\"Модели лежат в D:\\\\ainit-models: 1,1 ГБ, на его диске свободно 81,0 ГБ. | Модели не перенесены: в папку не удаётся записать. | false\"",
