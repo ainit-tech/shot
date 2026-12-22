@@ -622,7 +622,7 @@ fn answer(adopted: Adopted) -> Answer {
 
 /// Carries the devices the settings of ainitShot 0.2.11 chose for the models over to ainit
 /// Models, where they are settings of each model shared by all our programs: on the graphics card,
-/// if it could, is "as is best" there, and the processor stays the processor. A device someone has
+/// if it could, is the card first there, and the processor stays the processor. A device someone has
 /// chosen there already stays. Whether they went: the settings file then leaves them out.
 fn carry_over(models: &Models, devices: [Option<bool>; 2]) -> bool {
     let mut carried = true;
@@ -704,11 +704,12 @@ fn step_json(step: &ainit_models_client::install::Step) -> Value {
     }
 }
 
-/// A device as the settings page names it.
+/// Where a model runs, as the settings page names it: on the graphics card first, or on the processor
+/// only. The card and nothing else is no choice of a person's: a small model that waits for the card is
+/// a feature that doesn't work.
 pub fn placement(name: &str) -> Option<Placement> {
     match name {
         "auto" => Some(Placement::Auto),
-        "card" => Some(Placement::Card),
         "processor" => Some(Placement::Processor),
         _ => None,
     }

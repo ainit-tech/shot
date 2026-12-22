@@ -241,6 +241,9 @@ body.searching .hero, body.searching .group-title { display: none; }
 .model-line .switch { flex: none; }
 .model-line .find:not(.sub) { color: var(--text); font-size: 13px; }
 .model-line .sub { display: block; margin-top: 1px; }
+.model-place, .model-place + .model-line { margin-top: 8px; }
+.model-note { color: var(--muted); font-size: 12.5px; }
+.model-note.told { margin-top: 2px; color: var(--text); }
 .row .label .version { margin-inline-start: 4px; color: var(--faint); font-size: 12px; }
 /* Controls. */
 .btn {
@@ -719,7 +722,11 @@ input[type="range"]:hover::-webkit-slider-thumb { background: radial-gradient(ci
         <div class="body model" id="filter-body">
           <div class="meter" id="filter-meter"><div class="fill" id="filter-fill"></div></div>
           <div class="model-line"><span id="filter-state"></span><button class="btn quiet" id="filter-pause"></button></div>
-          <div class="model-line" id="filter-place"><span class="segmented" id="filter-device" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-device="auto" data-t="modelAuto"></button><button role="radio" data-device="card" data-t="onGraphicsCard"></button><button role="radio" data-device="processor" data-t="onProcessor"></button></span><span id="filter-device-state"></span></div>
+          <div class="model-place" id="filter-place">
+            <div class="model-line"><span class="find" data-t="modelRunsOn"></span><span class="segmented" id="filter-device" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-device="auto" data-t="cardFirst"></button><button role="radio" data-device="processor" data-t="processorOnly"></button></span></div>
+            <div class="model-note find" data-t="runsOnNote"></div>
+            <div class="model-note told" id="filter-device-state"></div>
+          </div>
           <div class="model-line"><span><span class="find" data-t="keepLoaded"></span><span class="sub find" data-t="keepLoadedDesc"></span></span><button class="switch" id="filter-keep" role="switch" data-t-aria="keepLoaded"><span class="state"></span><span class="track"></span></button></div>
           <div class="model-line" id="filter-games-line"><span><span class="find" data-t="holdInGames"></span><span class="sub find" data-t="holdInGamesDesc"></span></span><button class="switch" id="filter-games" role="switch" data-t-aria="holdInGames"><span class="state"></span><span class="track"></span></button></div>
           <div class="model-line hidden" id="filter-others"></div>
@@ -731,7 +738,11 @@ input[type="range"]:hover::-webkit-slider-thumb { background: radial-gradient(ci
         <div class="body model" id="blocks-body">
           <div class="meter" id="blocks-meter"><div class="fill" id="blocks-fill"></div></div>
           <div class="model-line"><span id="blocks-state"></span><button class="btn quiet" id="blocks-pause"></button></div>
-          <div class="model-line" id="blocks-place"><span class="segmented" id="blocks-device" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-device="auto" data-t="modelAuto"></button><button role="radio" data-device="card" data-t="onGraphicsCard"></button><button role="radio" data-device="processor" data-t="onProcessor"></button></span><span id="blocks-device-state"></span></div>
+          <div class="model-place" id="blocks-place">
+            <div class="model-line"><span class="find" data-t="modelRunsOn"></span><span class="segmented" id="blocks-device" role="radiogroup" data-t-aria="modelRunsOn"><button role="radio" data-device="auto" data-t="cardFirst"></button><button role="radio" data-device="processor" data-t="processorOnly"></button></span></div>
+            <div class="model-note find" data-t="runsOnNote"></div>
+            <div class="model-note told" id="blocks-device-state"></div>
+          </div>
           <div class="model-line"><span><span class="find" data-t="keepLoaded"></span><span class="sub find" data-t="keepLoadedDesc"></span></span><button class="switch" id="blocks-keep" role="switch" data-t-aria="keepLoaded"><span class="state"></span><span class="track"></span></button></div>
           <div class="model-line" id="blocks-games-line"><span><span class="find" data-t="holdInGames"></span><span class="sub find" data-t="holdInGamesDesc"></span></span><button class="switch" id="blocks-games" role="switch" data-t-aria="holdInGames"><span class="state"></span><span class="track"></span></button></div>
           <div class="model-line hidden" id="blocks-others"></div>
@@ -967,10 +978,12 @@ const TEXT = {
   modelNoMemory: "Waits for free memory to load",
   modelFailed: "It couldn't be loaded: it is tried again once something changes",
   blocksModelDesc: "Finds the blocks of a window: panels, lists, cards. On the frozen screen the block under the mouse lights up, and with Ctrl the whole window.",
-  modelRunsOn: "Where the model runs",
+  modelRunsOn: "Where to run",
+  cardFirst: "Graphics card first",
+  processorOnly: "Processor only",
+  runsOnNote: "No room, a game or a failure: the model moves to the processor by itself",
   onGraphicsCard: "On the graphics card",
   onProcessor: "On the processor",
-  modelAuto: "As is best",
   keepLoaded: "Keep loaded all the time",
   keepLoadedDesc: "Ready at once when the screen freezes; meanwhile it takes memory.",
   holdInGames: "Keep on the graphics card in games",
@@ -1793,9 +1806,11 @@ function renderModel(name, model, wanted, kept, programs) {
   $(`#${name}-place`).classList.toggle("hidden", !choice);
   $(`#${name}-games-line`).classList.toggle("hidden", !choice);
   for (const button of $$(`#${name}-device [data-device]`)) {
-    button.setAttribute("aria-checked", String(button.dataset.device === (model.device || "auto")));
+    // The card and nothing else, which the versions up to 0.2.13 let a person choose, shows as the
+    // card first, and a click makes it so.
+    button.setAttribute("aria-checked", String((button.dataset.device === "processor") === (model.device === "processor")));
   }
-  // The card failed the model: "as is best" runs it on the processor, the card as chosen waits.
+  // The card failed the model: the processor runs it, or it waits where only the card was chosen.
   const cardFailed = model.card_failed || (hold.state === "waiting" && fact.reason === "card_failed");
   $(`#${name}-device-state`).textContent = !cardFailed || model.device === "processor" ? ""
     : t(model.device === "card" ? "modelCardFailedWaits" : "modelCardFailed");

@@ -903,14 +903,15 @@ mod tests {
             seen.push(evaluate(&format!("{} + ' | ' + {}", text_of("filter-state"), text_of("blocks-state"))));
             seen.push(evaluate(&format!("{} + ' | ' + {}", text_of("filter-others"), shown("blocks-others"))));
             seen.push(evaluate("[...document.querySelectorAll('#models-loaded div')].map(line => line.textContent).join(' | ')"));
-            // Where each model runs: as is best by default; a click asks ainit Models for another place,
+            // Where each model runs: the card first by default; a click asks ainit Models for another place,
             // and so does the switch for games; keeping it loaded is the program's own setting.
             seen.push(evaluate("['filter', 'blocks'].map(name => document.querySelector(`#${name}-device [aria-checked=true]`).textContent).join(' | ')"));
-            evaluate("told.length = 0; document.querySelector('#filter-device [data-device=processor]').click(); document.querySelector('#blocks-device [data-device=card]').click()");
+            evaluate("told.length = 0; document.querySelector('#filter-device [data-device=processor]').click(); document.querySelector('#blocks-device [data-device=auto]').click()");
             click("blocks-games");
             click("filter-keep");
             seen.push(told("m.type === 'save' ? 'save:' + m.settings.keep_privacy_filter_loaded + '/' + m.settings.keep_blocks_model_loaded : m.type + ':' + m.model + ':' + (m.device || m.held)"));
-            // The card failed both: as is best the processor runs the one, and the other waits on the card.
+            // The card failed both: the processor runs the one, and the other waits, as an older version let a
+            // person choose only the card, which shows as the card first.
             let mut failed = there.clone();
             ainit_models_client::merge(&mut failed, &json!({
                 "filter": { "card_failed": true },
@@ -919,6 +920,7 @@ mod tests {
             heard(failed);
             look("models-cards");
             seen.push(evaluate(&format!("{} + ' | ' + {}", text_of("filter-device-state"), text_of("blocks-device-state"))));
+            seen.push(evaluate("document.querySelector('#blocks-device [aria-checked=true]').textContent"));
             // A model that runs only on the processor here, as without a graphics card, has no place to
             // choose and nothing to keep on the card in games.
             let mut alone = there.clone();
@@ -1062,9 +1064,10 @@ mod tests {
                 "\"Загружена на процессоре · 980 МБ | Загружена на видеокарте · 480 МБ\"",
                 "\"Ею пользуются ещё: Taskbar | false\"",
                 "\"ainitShot Blocks · На видеокарте · 480 МБ · ainitShot | OpenAI Privacy Filter · На процессоре · 980 МБ · Taskbar, ainitShot\"",
-                "\"Как удобнее | Как удобнее\"",
-                r#""[\"modelDevice:filter:processor\",\"modelDevice:blocks:card\",\"modelInGames:blocks:true\",\"save:false/true\"]""#,
+                "\"Сначала видеокарта | Сначала видеокарта\"",
+                r#""[\"modelDevice:filter:processor\",\"modelDevice:blocks:auto\",\"modelInGames:blocks:true\",\"save:false/true\"]""#,
                 "\"Видеокарта не смогла её запустить: работает процессор | Видеокарта не смогла её запустить: модель ждёт, пока не выберут другое место\"",
+                "\"Сначала видеокарта\"",
                 "\"true true false false\"",
                 "\"true 1\"",
                 "\"Модели ainit 0.1.0 | Установлена последняя версия | Проверить обновления | Модели лежат в D:\\\\ainit-models: 1,1 ГБ, на его диске свободно 81,0 ГБ.\"",

@@ -43,7 +43,7 @@ The recognition with the rectangles of words is already in the program, and a fi
   - a thin line under the button's icon shows how far the download has come;
   - the button's hint and a note after masking say that names and addresses aren't looked for yet;
   - when the download ends, one notification says that smart masking is ready.
-- **The settings window** has a section "Models" with the model's switch, name and version, how its files come or why they wait, and a button that pauses the download. The switch is `privacy_filter` in the settings file; turned off, the program takes its want back, and ainit Models removes the model unless another program uses it. Choices under it say where the model runs, "as is best", on the graphics card or on the processor, and whether it stays on the card in games; if the card couldn't run it, a line says so.
+- **The settings window** has a section "Models" with the model's switch, name and version, how its files come or why they wait, and a button that pauses the download. The switch is `privacy_filter` in the settings file; turned off, the program takes its want back, and ainit Models removes the model unless another program uses it. Choices under it say where to run the model, "Graphics card first" or "Processor only", and whether it stays on the card in games; if the card couldn't run it, a line says so.
 - **Before ainit Models,** up to version 0.2.11, the program downloaded the model itself into `%LOCALAPPDATA%\ainitShot\models`, with ONNX Runtime 1.31.0 and its provider of WebGPU 0.5.0, and ran it in its own process. Those files go over to ainit Models without being downloaded again.
 
 ## Consequences
