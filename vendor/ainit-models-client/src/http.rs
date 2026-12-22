@@ -74,6 +74,16 @@ fn place(url: &str, port: Option<u16>) -> Result<Place, Failure> {
     })
 }
 
+/// What WinHTTP says went wrong: its codes have no words in Windows' own list of them.
+fn said(error: &windows::core::Error) -> String {
+    let words = error.message();
+    if words.is_empty() {
+        format!("error {} of WinHTTP", error.code().0 & 0xFFFF)
+    } else {
+        words
+    }
+}
+
 /// Downloads `url` piece by piece into `take`, at most `most` bytes. `port` puts a test server's
 /// port in place of the address's own. Stops when `stopped` is set.
 pub(crate) fn get(
@@ -85,7 +95,7 @@ pub(crate) fn get(
 ) -> Result<(), Failure> {
     let place = place(url, port)?;
     let offline = |what: &str, error: windows::core::Error| {
-        Failure::Offline(format!("{what}: {}", error.message()))
+        Failure::Offline(format!("{what}: {}", said(&error)))
     };
     // SAFETY: the strings are literals or end with their zeros and live through the calls; each
     // handle is closed after the ones made from it.

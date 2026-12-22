@@ -9,11 +9,15 @@
 //! - Nobody runs: the client starts `models.exe --listening <event>` and waits for its process and
 //!   for the event, which the model program sets as soon as its pipe listens.
 //! - Every instance of the pipe serves a client: the server makes the next one at once, so the
-//!   client looks again shortly. Only this waits for a time: Windows tells no fact of it.
+//!   client looks again shortly.
+//! - Windows denies the look at who serves the pipe, as it does with a process that is ending: the
+//!   client sends nothing and looks again shortly. These two wait for a time: Windows tells no fact
+//!   of them.
 
+use std::io;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use windows::Win32::Foundation::HANDLE;
+use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, HANDLE};
 
 use super::{Core, LAUNCHES, Target, not_started};
 use crate::pipe::{Opened, Pipe};
@@ -32,10 +36,37 @@ pub(super) enum Reaching {
     Starting { process: Handle, listening: Event },
     /// Every instance of the pipe is taken: looked at again shortly.
     Busy,
+    /// Who serves this pipe wasn't seen in so many looks: looked at again shortly.
+    Unseen { pipe: Pipe, looks: u32 },
 }
 
-/// How long a busy pipe waits before it is looked at again.
-pub(super) const BUSY_MS: u32 = 50;
+/// How long a busy pipe, or one whose server can't be seen, waits before the next look.
+const AGAIN_MS: u32 = 50;
+/// How many looks at a pipe's server may be denied before it is taken for a stranger: 2 seconds,
+/// in which a process that is ending has ended.
+const LOOKS: u32 = 40;
+
+/// What a failed look at who serves a pipe tells.
+#[derive(Debug, PartialEq)]
+enum Look {
+    /// Windows denied the look: so it answers about a process that is ending, which is the model
+    /// program when a client comes back right as nobody needed it, and about one it guards.
+    Denied,
+    /// Another account's process, or another file.
+    Stranger,
+    /// The server ended as this client came.
+    Gone,
+}
+
+fn look(error: &io::Error) -> Look {
+    if error.raw_os_error() == Some(ERROR_ACCESS_DENIED.0 as i32) {
+        Look::Denied
+    } else if error.kind() == io::ErrorKind::PermissionDenied {
+        Look::Stranger
+    } else {
+        Look::Gone
+    }
+}
 
 impl Reaching {
     /// The handles the main wait waits for besides its own.
@@ -43,7 +74,15 @@ impl Reaching {
         match self {
             Reaching::Installing(mutex) | Reaching::Ending(mutex) => vec![mutex.raw()],
             Reaching::Starting { process, listening } => vec![process.raw(), listening.raw()],
-            Reaching::Idle | Reaching::Busy => Vec::new(),
+            Reaching::Idle | Reaching::Busy | Reaching::Unseen { .. } => Vec::new(),
+        }
+    }
+
+    /// How long the main wait waits for them, in milliseconds.
+    pub(super) fn patience(&self) -> u32 {
+        match self {
+            Reaching::Busy | Reaching::Unseen { .. } => AGAIN_MS,
+            _ => u32::MAX,
         }
     }
 }
@@ -57,24 +96,34 @@ impl Core {
             Err(error) => return self.unreachable(error),
         };
         match Pipe::open(&target.pipe) {
-            Ok(Opened::Pipe(pipe)) => match pipe.check_server(&target.server) {
-                Ok(()) => self.greet(pipe.into()),
-                // Another account's process, or another file: the client sends it nothing.
-                Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
-                    pipe.close();
-                    self.unreachable(Error::client(ErrorKind::Untrusted, error.to_string()));
-                }
-                // The server ended as this client came: it is gone, as if absent.
-                Err(_) => {
-                    pipe.close();
-                    self.absent(&target);
-                }
-            },
+            Ok(Opened::Pipe(pipe)) => self.meet(pipe, &target, 1),
             Ok(Opened::Absent) => self.absent(&target),
             Ok(Opened::Busy) => self.reaching = Reaching::Busy,
             Err(error) => self.unreachable(not_started(format!(
                 "the pipe of the model program doesn't open: {error}"
             ))),
+        }
+    }
+
+    /// Looks who serves an open pipe, and greets it if it is the model program: the client sends
+    /// nothing to anybody else. `looks` counts the looks at this pipe, with this one.
+    fn meet(&mut self, pipe: Pipe, target: &Target, looks: u32) {
+        let Err(error) = pipe.check_server(&target.server) else {
+            return self.greet(pipe.into());
+        };
+        match look(&error) {
+            Look::Denied if looks < LOOKS => {
+                // The pipe stays open: a model program that lives would end without anybody.
+                self.reaching = Reaching::Unseen { pipe, looks };
+            }
+            Look::Denied | Look::Stranger => {
+                pipe.close();
+                self.unreachable(Error::client(ErrorKind::Untrusted, error.to_string()));
+            }
+            Look::Gone => {
+                pipe.close();
+                self.absent(target);
+            }
         }
     }
 
@@ -143,16 +192,38 @@ impl Core {
                 // without end.
                 let _ = win::exit_code(&process);
             }
-            Reaching::Starting { .. } | Reaching::Idle | Reaching::Busy => {}
+            Reaching::Starting { .. }
+            | Reaching::Idle
+            | Reaching::Busy
+            | Reaching::Unseen { .. } => {}
         }
         self.may_try = true;
     }
 
-    /// A busy pipe's time passed: look again.
-    pub(super) fn busy_passed(&mut self) {
-        if matches!(self.reaching, Reaching::Busy) {
-            self.reaching = Reaching::Idle;
-            self.may_try = true;
+    /// The time of a busy pipe, or of one whose server couldn't be seen, passed: look again.
+    pub(super) fn time_passed(&mut self) {
+        match std::mem::replace(&mut self.reaching, Reaching::Idle) {
+            Reaching::Busy => self.may_try = true,
+            Reaching::Unseen { pipe, looks } => match self.target() {
+                Ok(target) => self.meet(pipe, &target, looks + 1),
+                Err(error) => self.unreachable(error),
+            },
+            other => self.reaching = other,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_look_windows_denied_is_no_proof_of_a_stranger() {
+        let denied = io::Error::from_raw_os_error(ERROR_ACCESS_DENIED.0 as i32);
+        assert_eq!(look(&denied), Look::Denied);
+        let other = io::Error::new(io::ErrorKind::PermissionDenied, "served by another file");
+        assert_eq!(look(&other), Look::Stranger);
+        // ERROR_INVALID_PARAMETER: no such process any more.
+        assert_eq!(look(&io::Error::from_raw_os_error(87)), Look::Gone);
     }
 }

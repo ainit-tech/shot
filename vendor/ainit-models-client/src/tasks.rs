@@ -548,6 +548,21 @@ impl Settings {
         Settings { params }
     }
 
+    /// Shows the model program's icon in the notification area, or hides it.
+    pub fn tray(shown: bool) -> Settings {
+        let mut params = Map::new();
+        params.insert("tray".into(), shown.into());
+        Settings { params }
+    }
+
+    /// The language of the model program's own icon and window: its two letters, or `windows` for
+    /// that of Windows.
+    pub fn language(chosen: impl Into<String>) -> Settings {
+        let mut params = Map::new();
+        params.insert("language".into(), chosen.into().into());
+        Settings { params }
+    }
+
     /// Where the model runs.
     pub fn device(mut self, device: Placement) -> Settings {
         self.params.insert("device".into(), json!(device));

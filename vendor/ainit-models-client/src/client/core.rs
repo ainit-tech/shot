@@ -13,7 +13,7 @@ use std::{fmt, thread};
 
 use serde_json::{Map, Value, json};
 
-use self::start::{BUSY_MS, Reaching};
+use self::start::Reaching;
 use super::{Ask, Command, Held, HoldState, Mode, Program, Queue, Status, trial_exe};
 use crate::events::{Feed, Promise};
 use crate::frame;
@@ -221,17 +221,12 @@ impl Core {
             });
             let reaching_from = handles.len();
             handles.extend(self.reaching.handles());
-            let timeout = if matches!(self.reaching, Reaching::Busy) {
-                BUSY_MS
-            } else {
-                u32::MAX
-            };
-            match win::wait_any(&handles, timeout) {
+            match win::wait_any(&handles, self.reaching.patience()) {
                 Ok(Woke::By(at)) if Some(at) == watch_at => self.installation_changed(),
                 Ok(Woke::By(at) | Woke::Abandoned(at)) if at >= reaching_from => {
                     self.reaching_woke(at - reaching_from);
                 }
-                Ok(Woke::TimedOut) => self.busy_passed(),
+                Ok(Woke::TimedOut) => self.time_passed(),
                 Ok(_) => {}
                 Err(_) => {
                     // A handle went bad: wait without it rather than wake for it again and again.

@@ -2,7 +2,8 @@
 name = "ainit-models-client"
 version = "0.1.0"
 description = "How a program of ainit talks to ainit Models, the program that keeps the models of them all"
-# The client is open to every program, its source closed or not.
+# The client is open to every program, its source closed or not: the program itself has a license of
+# its own (LICENSE of the repository).
 license = "MIT"
 # Written out rather than taken from the workspace: programs keep a copy in their own workspaces.
 edition = "2024"

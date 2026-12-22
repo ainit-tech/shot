@@ -433,39 +433,63 @@ impl Listener {
         self.next.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Waits for the next client and gives its pipe; nothing once the listener is stopped.
+    /// Waits for the next client and gives its pipe; nothing once the listener is stopped. An
+    /// error is of one instance, not of the name: the next call makes another one.
     pub fn accept(&self) -> io::Result<Option<Arc<Pipe>>> {
-        let Some(pipe) = self.lock_next().clone() else {
-            return Ok(None);
-        };
-        if self.stopped.load(Ordering::Acquire) {
-            return Ok(None);
-        }
-        let connected = {
-            let event = pipe.reads.lock().unwrap_or_else(PoisonError::into_inner);
-            pipe.complete(&event, |overlapped| {
-                // SAFETY: `complete` waits for the connection before `overlapped` goes.
-                unsafe { ConnectNamedPipe(pipe.handle.raw(), Some(overlapped)) }
-            })
-        };
-        match connected {
-            Ok(_) => {}
-            // The client came between making the instance and waiting for it.
-            Err(error) if error.raw_os_error() == Some(ERROR_PIPE_CONNECTED.0 as i32) => {}
-            Err(_) if self.stopped.load(Ordering::Acquire) => return Ok(None),
-            Err(error) => return Err(error),
-        }
-        let following = Arc::new(self.instance(false)?);
-        *self.lock_next() = Some(following);
-        if self.stopped.load(Ordering::Acquire) {
-            // `stop` came while the next instance was made: it closes that one too.
-            if let Some(following) = self.lock_next().take() {
-                following.close();
+        loop {
+            let Some(pipe) = self.waiting()? else {
+                return Ok(None);
+            };
+            let connected = {
+                let event = pipe.reads.lock().unwrap_or_else(PoisonError::into_inner);
+                pipe.complete(&event, |overlapped| {
+                    // SAFETY: `complete` waits for the connection before `overlapped` goes.
+                    unsafe { ConnectNamedPipe(pipe.handle.raw(), Some(overlapped)) }
+                })
+            };
+            let code = |error: &io::Error| error.raw_os_error().unwrap_or_default() as u32;
+            match connected {
+                Ok(_) => {}
+                // The client came between making the instance and waiting for it.
+                Err(error) if code(&error) == ERROR_PIPE_CONNECTED.0 => {}
+                Err(_) if self.stopped.load(Ordering::Acquire) => return Ok(None),
+                // It came and left in that time: the same instance waits for the next one.
+                Err(error) if code(&error) == ERROR_NO_DATA.0 => {
+                    // SAFETY: the handle is the server's end of a pipe while this lives.
+                    let _ = unsafe { DisconnectNamedPipe(pipe.handle.raw()) };
+                    continue;
+                }
+                Err(error) => {
+                    self.lock_next().take();
+                    pipe.close();
+                    return Err(error);
+                }
             }
-            pipe.close();
+            // The next client finds an instance at once; one that isn't made now is made by the
+            // next call.
+            *self.lock_next() = self.instance(false).ok().map(Arc::new);
+            if self.stopped.load(Ordering::Acquire) {
+                // `stop` came while the next instance was made: it closes that one too.
+                if let Some(following) = self.lock_next().take() {
+                    following.close();
+                }
+                pipe.close();
+                return Ok(None);
+            }
+            return Ok(Some(pipe));
+        }
+    }
+
+    /// The instance that waits for the next client, made if there is none; nothing once stopped.
+    fn waiting(&self) -> io::Result<Option<Arc<Pipe>>> {
+        let mut next = self.lock_next();
+        if self.stopped.load(Ordering::Acquire) {
             return Ok(None);
         }
-        Ok(Some(pipe))
+        if next.is_none() {
+            *next = Some(Arc::new(self.instance(false)?));
+        }
+        Ok(next.clone())
     }
 
     /// Stops listening: `accept` gives nothing from now on, and the name goes once the pipes
