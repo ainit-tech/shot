@@ -56,8 +56,8 @@ fi
 # The installer of ainit Models, by its version and SHA-256, as the description of its release at
 # https://models.ainit.tech/download/latest.json gives them: its signature, with the key of
 # vendor/ainit-models-client/src/install.rs, is checked by whoever puts a new one here.
-models="0.1.0"
-models_sha256="80e480641479dc9989b57b16a38d62d8c82240adec54c552d4ee73b72cb75132"
+models="0.1.2"
+models_sha256="a4e39915fb27c1d913289c9f61cc4ec38e5b260f6047a8d0e8e9bf23d7229e23"
 models_setup="${MODELS_SETUP:-}"
 if [ -n "$models_setup" ]; then
   if [ -n "${1:-}" ]; then
